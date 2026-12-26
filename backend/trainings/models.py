@@ -47,10 +47,23 @@ class SessionTariffCategory(models.TextChoices):
 
 class TrainingDirection(models.Model):
     title = models.CharField("Название направления", max_length=100)
+    slug = models.SlugField(
+        "Слаг",
+        max_length=140,
+        allow_unicode=True,
+        unique=True,
+        blank=True,
+        null=True,
+        help_text="Используется в адресе страницы направления",
+    )
     description = models.TextField("Описание", blank=True)
+    benefits = models.TextField("Польза от тренировок", blank=True)
+    first_session_details = models.TextField("Что будет на первом занятии", blank=True)
     icon = models.CharField(
         "Иконка", max_length=120, blank=True, help_text="CSS-класс или emoji"
     )
+    is_active = models.BooleanField("Показывать на сайте", default=False)
+    order = models.PositiveIntegerField("Порядок", default=0)
 
     class Meta:
         ordering = ["title"]
@@ -221,6 +234,53 @@ class SessionTariffPrice(models.Model):
 
     def __str__(self) -> str:
         return f"{self.label} — {self.price}"
+
+
+class TrainingDirectionLocation(models.Model):
+    direction = models.ForeignKey(
+        TrainingDirection,
+        related_name="direction_locations",
+        on_delete=models.CASCADE,
+    )
+    location = models.ForeignKey(
+        Location,
+        related_name="direction_links",
+        on_delete=models.CASCADE,
+    )
+    order = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Локация направления"
+        verbose_name_plural = "Локации направлений"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("direction", "location"),
+                name="unique_training_direction_location",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.direction} — {self.location}"
+
+
+class TrainingDirectionPhoto(models.Model):
+    direction = models.ForeignKey(
+        TrainingDirection,
+        related_name="photos",
+        on_delete=models.CASCADE,
+    )
+    image = models.ImageField("Фотография", upload_to="trainings/directions/")
+    caption = models.CharField("Подпись", max_length=180, blank=True)
+    order = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Фотография направления"
+        verbose_name_plural = "Фотографии направлений"
+
+    def __str__(self) -> str:
+        return self.caption or self.image.name
 
 
 class TrainingSession(models.Model):

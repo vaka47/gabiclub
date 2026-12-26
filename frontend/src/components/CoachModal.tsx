@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
-import Image from "next/image";
 import type { Coach } from "@/lib/types";
 import { resolveMediaUrl } from "@/lib/api";
+import { getDirectionHref } from "@/lib/trainingDirections";
 import LeadCtaButton from "./LeadCtaButton";
 import { FaInstagram, FaTelegramPlane } from "react-icons/fa";
+import DebugImage from "./DebugImage";
 
 type CoachModalProps = {
   open: boolean;
@@ -49,7 +51,7 @@ export default function CoachModal({ open, coach, onClose }: CoachModalProps) {
         <div className="flex flex-col md:flex-row">
           {/* Left: vertical photo (desktop only) */}
           <div className="relative hidden bg-slate-100 md:block md:h-[520px] md:w-[42%]">
-            {photo ? <Image src={photo} alt={coach.full_name} fill className="object-cover" /> : (
+            {photo ? <DebugImage debugName={`coach-modal:${coach.id}`} src={photo} alt={coach.full_name} fill className="object-contain" /> : (
               <div className="flex h-full w-full items-center justify-center text-slate-400">Нет фото</div>
             )}
           </div>
@@ -75,8 +77,21 @@ export default function CoachModal({ open, coach, onClose }: CoachModalProps) {
 
             {coach.directions?.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {coach.directions.map((d) => (
-                  <span key={d.id} className="brand-chip px-3 py-1 text-xs">{d.title}</span>
+                {coach.directions.map((d) => (d.is_active && d.slug ? (
+                  <Link
+                    key={d.id}
+                    href={getDirectionHref(d)}
+                    className="brand-chip px-3 py-1 text-xs"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onClose();
+                    }}
+                  >
+                    {d.title}
+                  </Link>
+                  ) : (
+                    <span key={d.id} className="brand-chip px-3 py-1">{d.title}</span>
+                  )
                 ))}
               </div>
             )}

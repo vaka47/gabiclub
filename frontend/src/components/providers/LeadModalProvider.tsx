@@ -20,7 +20,7 @@ export function useLeadModal(): LeadModalContextValue {
   return context;
 }
 
-export default function LeadModalProvider({ children }: { children: React.ReactNode }) {
+export default function LeadModalProvider({ children, copy }: { children: React.ReactNode; copy?: Record<string, string> }) {
   const [isOpen, setIsOpen] = useState(false);
   const [initialData, setInitialData] = useState<LeadFormInitial>({});
 
@@ -38,7 +38,7 @@ export default function LeadModalProvider({ children }: { children: React.ReactN
   return (
     <LeadModalContext.Provider value={value}>
       {children}
-      <LeadFormModal open={isOpen} onClose={value.closeLeadModal} initialData={initialData} />
+      <LeadFormModal open={isOpen} onClose={value.closeLeadModal} initialData={initialData} copy={copy} />
     </LeadModalContext.Provider>
   );
 }

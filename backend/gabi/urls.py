@@ -28,6 +28,7 @@ urlpatterns = [
     path('api/trainings/', include('trainings.urls')),
     path('api/camps/', include('camps.urls')),
     path('api/blog/', include('blog.urls')),
+    path('api/shop/', include('shop.urls')),
     path('api/core/', include('core.urls')),
 ]
 

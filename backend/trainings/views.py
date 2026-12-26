@@ -24,6 +24,8 @@ from .serializers import (
     LocationSerializer,
     SessionTariffSerializer,
     TrainingDirectionSerializer,
+    TrainingDirectionDetailSerializer,
+    TrainingDirectionPublicSerializer,
     TrainingPlanSerializer,
     TrainingSessionSerializer,
 )
@@ -191,3 +193,19 @@ class TrainingSessionSimpleView(APIView):
             data.append(item)
 
         return Response(data)
+
+
+class TrainingDirectionViewSet(viewsets.ReadOnlyModelViewSet):
+    lookup_field = "slug"
+    pagination_class = None
+    queryset = (
+        TrainingDirection.objects.filter(is_active=True, slug__isnull=False)
+        .exclude(slug="")
+        .prefetch_related("photos", "direction_locations__location")
+        .order_by("order", "title")
+    )
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return TrainingDirectionDetailSerializer
+        return TrainingDirectionPublicSerializer

@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'camps',
     'blog',
     'core',
+    'shop',
 ]
 
 MIDDLEWARE = [

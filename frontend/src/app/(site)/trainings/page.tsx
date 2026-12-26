@@ -1,18 +1,28 @@
+import { getSiteTexts } from "@/lib/api";
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 import CoachShowcase from "@/components/CoachShowcase";
-import HeroSection from "@/components/HeroSection";
+import TrainingsHeroFlow from "@/components/TrainingsHeroFlow";
 import LeadCtaButton from "@/components/LeadCtaButton";
 import ScheduleExplorer from "@/components/ScheduleExplorer";
-import ActivityTabs from "@/components/ActivityTabs";
-import { getArticles, getCamps, getClubProfile, getCoaches, getTrainingMeta, resolveMediaUrl } from "@/lib/api";
+import {
+  getArticles,
+  getCamps,
+  getClubProfile,
+  getCoaches,
+  getTrainingDirections,
+  getTrainingMeta,
+  resolveMediaUrl,
+} from "@/lib/api";
 // (animations handled inside client components)
 
 
 export default async function TrainingsPage() {
-  const [meta, coaches, club, camps, articles] = await Promise.all([
+  const [siteTexts, meta, directions, coaches, club, camps, articles] = await Promise.all([
+    getSiteTexts(),
     getTrainingMeta(),
+    getTrainingDirections(),
     getCoaches(),
     getClubProfile(),
     getCamps(new URLSearchParams("is_featured=1")),
@@ -49,7 +59,9 @@ export default async function TrainingsPage() {
 
   return (
     <div className="space-y-20 pb-10">
-      <HeroSection
+      <TrainingsHeroFlow
+        directions={directions}
+        logoSrc="/gabi-logo-mark.png"
         slides={club.hero_slides ?? []}
         clubName={club.name}
         tagline={"Тренировки\nВдохновение\nВовлеченность"}
@@ -76,9 +88,7 @@ export default async function TrainingsPage() {
         ]}
       />
 
-      <ActivityTabs />
-
-      <CoachShowcase coaches={featuredCoaches} />
+      <CoachShowcase coaches={featuredCoaches} intro={siteTexts["home.coaches_intro"]} />
 
       <ScheduleExplorer
         sessions={[]}
@@ -92,9 +102,9 @@ export default async function TrainingsPage() {
       >
         <div className="relative flex flex-col gap-6 px-8 py-14 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl space-y-3">
-            <h3 className="text-3xl font-semibold uppercase tracking-[0.2em] text-gabi-dark">Готовы к старту?</h3>
+            <h3 className="text-3xl font-semibold uppercase tracking-[0.2em] text-gabi-dark">{siteTexts["home.cta_title"]}</h3>
             <p className="text-sm text-slate-600">
-              Мы поможем подобрать программу, тариф и тренера под вашу цель. Оставьте контакты — и команда свяжется с вами.
+              {siteTexts["home.cta_body"]}
             </p>
           </div>
           <div className="flex flex-wrap gap-4">

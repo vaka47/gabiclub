@@ -3,6 +3,8 @@ from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.permissions import AllowAny
+from .models import SiteText
 
 from .models import ClubProfile, ContactInfo, LeadTelegramDelivery, ThemeSettings
 from .notifications import deliver_notification, queue_lead_notification
@@ -52,3 +54,11 @@ class ThemeSettingsView(APIView):
         if not theme:
             return Response({}, status=status.HTTP_204_NO_CONTENT)
         return Response(ThemeSettingsSerializer(theme).data)
+
+
+class SiteTextView(APIView):
+    permission_classes = [AllowAny]
+    http_method_names = ["get", "head", "options"]
+
+    def get(self, request, *args, **kwargs):
+        return Response(dict(SiteText.objects.values_list("key", "text")))

@@ -9,6 +9,7 @@ import {
   ContactInfo,
   LeadFormData,
   LevelTag,
+  Product,
   Location,
   ThemeConfig,
   TrainingDirection,
@@ -16,6 +17,7 @@ import {
   TrainingSession,
   SessionTariff,
 } from "./types";
+import { fallbackDirectionSlug } from "./trainingDirections";
 
 // When the env is missing (e.g., preview/prod deployment forgot to set it),
 // fall back to the public API host so schedule data is still fetched.
@@ -106,7 +108,10 @@ const normalizeCampDetail = (camp: CampDetail): CampDetail => ({
   highlights: ensureArray(camp.highlights),
   inclusions: ensureArray(camp.inclusions),
   program: ensureArray(camp.program),
-  gallery: ensureArray(camp.gallery),
+  gallery: ensureArray(camp.gallery).map((photo) => ({
+    ...photo,
+    image: resolveMediaUrl(photo.image) ?? photo.image,
+  })),
   trainers: ensureArray(camp.trainers),
 });
 
@@ -338,4 +343,85 @@ export async function submitLead(data: LeadFormData): Promise<string> {
   }
 
   throw new Error("Не удалось отправить заявку. Попробуйте ещё раз.");
+}
+
+const normalizeLocation = <T extends Location>(location: T): T => ({
+  ...location,
+  latitude:
+    location.latitude == null ? null : toNumber(location.latitude, 0),
+  longitude:
+    location.longitude == null ? null : toNumber(location.longitude, 0),
+});
+
+const normalizeProduct = (product: Product): Product => {
+  const price = toNumber(product.price, 0);
+  const salePrice =
+    product.sale_price == null ? null : toNumber(product.sale_price, 0);
+  const currentPrice = toNumber(
+    product.current_price ?? salePrice ?? price,
+    salePrice ?? price,
+  );
+
+  return {
+    ...product,
+    price,
+    sale_price: salePrice,
+    current_price: currentPrice,
+    has_discount: Boolean(product.has_discount ?? salePrice),
+    images: ensureArray(product.images).map((image) => ({
+      ...image,
+      image: resolveMediaUrl(image.image) ?? image.image,
+    })),
+    sizes: ensureArray(product.sizes),
+  };
+};
+
+const normalizeDirection = (direction: TrainingDirection): TrainingDirection => ({
+  ...direction,
+  slug: fallbackDirectionSlug(direction),
+  cover_image: resolveMediaUrl(direction.cover_image) ?? direction.cover_image,
+  locations: ensureArray(direction.locations).map((location) =>
+    normalizeLocation(location),
+  ),
+  photos: ensureArray(direction.photos).map((photo) => ({
+    ...photo,
+    image: resolveMediaUrl(photo.image) ?? photo.image,
+  })),
+});
+
+export async function getProducts(): Promise<Product[]> {
+  const data = await fetchFromApi<Product[] | { results?: Product[] }>(`/shop/`);
+  const products = Array.isArray(data) ? data : asArray(data?.results);
+  return products.map(normalizeProduct);
+}
+
+export async function getTrainingDirections(): Promise<TrainingDirection[]> {
+  const data = await fetchFromApi<TrainingDirection[]>(`/trainings/directions/`);
+  const directions = asArray(data);
+  return directions.map(normalizeDirection);
+}
+
+export async function getTrainingDirectionBySlug(
+  slug: string,
+): Promise<TrainingDirection | null> {
+  const normalizedSlug = (() => {
+    try {
+      return decodeURIComponent(slug);
+    } catch {
+      return slug;
+    }
+  })();
+  const data = await fetchFromApi<TrainingDirection>(
+    `/trainings/directions/${encodeURIComponent(normalizedSlug)}/`,
+  );
+  if (data) {
+    return normalizeDirection(data);
+  }
+
+  return null;
+}
+
+export async function getSiteTexts(): Promise<Record<string, string>> {
+  const data = await fetchFromApi<Record<string, string>>("/core/texts/");
+  return data ?? {};
 }

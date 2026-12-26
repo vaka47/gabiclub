@@ -138,3 +138,17 @@ class ThemeSettings(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover
         return f"Theme @ {self.updated_at:%Y-%m-%d %H:%M:%S}"
+
+
+class SiteText(models.Model):
+    key = models.CharField("Ключ", max_length=140, unique=True)
+    label = models.CharField("Где используется", max_length=200)
+    text = models.TextField("Текст")
+
+    class Meta:
+        ordering = ("label", "key")
+        verbose_name = "Текст страницы"
+        verbose_name_plural = "Тексты страниц"
+
+    def __str__(self):
+        return self.label

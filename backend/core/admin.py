@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ClubProfile, ContactInfo, HeroSlide, LeadRequest, SocialLink, ThemeSettings
+from .models import ClubProfile, ContactInfo, HeroSlide, LeadRequest, SocialLink, ThemeSettings, SiteText
 
 
 class SocialLinkInline(admin.TabularInline):
@@ -59,3 +59,9 @@ class ThemeSettingsAdmin(admin.ModelAdmin):
         "updated_at",
     )
     readonly_fields = ("updated_at",)
+
+
+@admin.register(SiteText)
+class SiteTextAdmin(admin.ModelAdmin):
+    list_display = ("label", "key")
+    search_fields = ("label", "key", "text")

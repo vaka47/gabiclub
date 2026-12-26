@@ -1,3 +1,4 @@
+import { getSiteTexts } from "@/lib/api";
 import Image from "next/image";
 import DebugImage from "@/components/DebugImage";
 import CampGallery from "@/components/CampGallery";
@@ -21,7 +22,7 @@ export async function generateStaticParams() {
 
 export default async function CampDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const camp = await getCampBySlug(slug);
+  const [camp, siteTexts] = await Promise.all([getCampBySlug(slug), getSiteTexts()]);
   if (!camp) {
     notFound();
   }
@@ -91,7 +92,7 @@ export default async function CampDetailPage({ params }: { params: Promise<{ slu
             <div className="mt-4 flex flex-wrap gap-4 text-sm text-white/80">
               <span>{formatDate(camp.start_date)} — {formatDate(camp.end_date)}</span>
               <span>{camp.location}</span>
-              <span>от {price.toLocaleString("ru-RU")} ₽</span>
+              <span>{price > 0 ? `от ${price.toLocaleString("ru-RU")} ₽` : "Цена по запросу"}</span>
             </div>
           </div>
         </div>
@@ -137,9 +138,7 @@ export default async function CampDetailPage({ params }: { params: Promise<{ slu
                   <li key={day.id} className="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm">
                     <div className="text-sm font-semibold text-gabi-blue">День {day.day_number}</div>
                     <div className="text-base font-semibold text-gabi-dark">{day.title}</div>
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-500">
-                      {day.description}
-                    </p>
+                    <p className="text-sm text-slate-500">{day.description}</p>
                   </li>
                 ))}
               </ul>
@@ -150,7 +149,7 @@ export default async function CampDetailPage({ params }: { params: Promise<{ slu
           <div className="card-surface space-y-3">
             <h3 className="text-lg font-semibold text-gabi-dark">Присоединяйтесь</h3>
             <p className="text-sm text-slate-500">
-              Оставьте контакты — организаторы свяжутся с подробностями о проживании, билетах и программе кэмпа.
+              {siteTexts["camps.join_body"]}
             </p>
             <LeadCtaButton
               label="Записаться"
@@ -183,7 +182,12 @@ export default async function CampDetailPage({ params }: { params: Promise<{ slu
       {trainers.length > 0 && (
         <section className="space-y-6">
           <h2 className="section-title section-accent">Тренеры кэмпа</h2>
-          <CoachShowcase coaches={trainers} showHeading={false} className="mt-6" />
+          <CoachShowcase
+            coaches={trainers}
+            showHeading={false}
+            className="mt-6"
+            desktopAlign="start"
+          />
         </section>
       )}
 

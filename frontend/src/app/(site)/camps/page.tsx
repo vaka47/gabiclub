@@ -1,3 +1,4 @@
+import { getSiteTexts } from "@/lib/api";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
@@ -17,7 +18,7 @@ function formatCampDates(camp: Camp) {
   return `${start} — ${end}`;
 }
 
-function CampCard({ camp }: { camp: Camp }) {
+function CampCard({ camp, archived = false }: { camp: Camp; archived?: boolean }) {
   const price = Number(camp.price_from);
   const preferred = camp.header_image || camp.hero_image;
   const img = preferred ? (resolveMediaUrl(preferred) ?? preferred) : null;
@@ -35,7 +36,7 @@ function CampCard({ camp }: { camp: Camp }) {
           </div>
         )}
         <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-gabi-blue">
-          {camp.status_display ?? camp.status}
+          {archived && camp.status !== "completed" ? "Архив" : camp.status_display ?? camp.status}
         </span>
       </Link>
       <div className="mt-6 flex flex-col gap-4">
@@ -56,7 +57,7 @@ function CampCard({ camp }: { camp: Camp }) {
           <span>{camp.location}</span>
         </div>
         <div className="flex items-center justify-between text-sm text-gabi-dark">
-          <span className="text-lg font-semibold text-gabi-blue">от {price.toLocaleString("ru-RU")} ₽</span>
+          <span className="text-lg font-semibold text-gabi-blue">{price > 0 ? `от ${price.toLocaleString("ru-RU")} ₽` : "Цена по запросу"}</span>
           <Link href={`/camps/${camp.slug}`} className="btn-secondary">
             Подробнее
           </Link>
@@ -67,16 +68,25 @@ function CampCard({ camp }: { camp: Camp }) {
 }
 
 export default async function CampsPage() {
-  const camps = await getCamps();
-  const upcoming = camps
-    .filter((camp) => camp.status !== "completed")
+  const [camps, siteTexts] = await Promise.all([getCamps(), getSiteTexts()]);
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const isArchived = (camp: Camp) =>
+    camp.status === "completed" || (camp.end_date || camp.start_date) < today;
+  const visibleCamps = camps.filter((camp) => camp.status !== "draft");
+  const upcoming = visibleCamps
+    .filter((camp) => !isArchived(camp))
     .slice()
     .sort(
       (a, b) =>
         new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
     );
-  const past = camps
-    .filter((camp) => camp.status === "completed")
+  const past = visibleCamps
+    .filter(isArchived)
     .slice()
     .sort((a, b) => {
       const aEnd = new Date(a.end_date || a.start_date).getTime();
@@ -90,7 +100,7 @@ export default async function CampsPage() {
       <header className="space-y-4">
         <h1 className="section-title">Кэмпы Gabi Club</h1>
         <p className="section-subtitle">
-          Авторские спортивные путешествия: снег и горы, лыжи и трейлы, спорт и приключения. Выбирайте анонсы или вдохновляйтесь прошедшими выездами.
+          {siteTexts["camps.intro"]}
         </p>
         {/* Mobile-only CTA under description */}
         <LeadCtaButton
@@ -127,7 +137,7 @@ export default async function CampsPage() {
         <h2 className="text-2xl font-semibold text-gabi-dark">Прошедшие кэмпы</h2>
         <div className="grid gap-6 md:grid-cols-2">
           {past.map((camp) => (
-            <CampCard key={camp.id} camp={camp} />
+            <CampCard key={camp.id} camp={camp} archived />
           ))}
           {past.length === 0 && <p className="text-sm text-slate-500">Пока нет завершённых кэмпов.</p>}
         </div>

@@ -1,14 +1,13 @@
 "use client";
 
 import { clsx } from "clsx";
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import heroPrimaryBg from "@public/gabigroup-main.jpg";
 import heroAltOne from "@public/hero-1-min.jpg";
 import heroAltTwo from "@public/hero-2-min.jpg";
 import type { HeroSlide } from "@/lib/types";
 import { resolveMediaUrl } from "@/lib/api";
 import LeadCtaButton from "./LeadCtaButton";
-import DebugImage from "./DebugImage";
 
 type PromoItem = {
   id: string | number;
@@ -19,11 +18,18 @@ type PromoItem = {
   label?: string;
   startDate?: string;
 };
-type HeroSectionProps = { slides: HeroSlide[]; clubName: string; tagline?: string; description?: string; promos?: PromoItem[] };
+type HeroSectionProps = {
+  slides: HeroSlide[];
+  clubName: string;
+  tagline?: string;
+  description?: string;
+  promos?: PromoItem[];
+  hideRotatingCopy?: boolean;
+};
 
 const AUTO_SWITCH = 6000;
 const PROMO_SWITCH = 4500;
-const FADE_MS = 900;
+const FADE_MS = 1400;
 const EDGE_SAMPLE_SIZE = 48;
 const EDGE_BAND = 8;
 const EDGE_ALPHA = 0.82;
@@ -108,14 +114,47 @@ function sampleEdgeColor(src: string): Promise<string | null> {
   });
 }
 
-export default function HeroSection({ slides: _slides, clubName, tagline, description, promos = [] }: HeroSectionProps) {
-  const bgSlides = useMemo(() => {
-    // Fixed order backgrounds for hero: primary group photo first, then two alternates.
+export default function HeroSection({
+  slides,
+  clubName: _clubName,
+  tagline,
+  description,
+  promos = [],
+  hideRotatingCopy = false,
+}: HeroSectionProps) {
+  const fallbackBgSlides = useMemo(() => {
     // Importing the assets ensures they are bundled into the standalone build and
     // remain accessible even if the `public` folder is not copied during deploys.
     const ordered = [heroPrimaryBg.src, heroAltOne.src, heroAltTwo.src];
     return ordered.map((src) => resolveMediaUrl(src) ?? src).filter(Boolean) as string[];
   }, []);
+
+  const bgSlides = useMemo(() => {
+    const dynamicSlides = [...(slides ?? [])]
+      .sort((left, right) => {
+        const leftOrder = left.order ?? 0;
+        const rightOrder = right.order ?? 0;
+        if (leftOrder !== rightOrder) {
+          return leftOrder - rightOrder;
+        }
+        return left.id - right.id;
+      })
+      .map((slide) => resolveMediaUrl(slide.image) ?? slide.image)
+      .filter(Boolean) as string[];
+
+    if (!dynamicSlides.length) {
+      return fallbackBgSlides.slice(0, 3);
+    }
+
+    const paddedSlides = [...dynamicSlides.slice(0, 3)];
+    for (const src of fallbackBgSlides) {
+      if (paddedSlides.length >= 3) break;
+      if (!paddedSlides.includes(src)) {
+        paddedSlides.push(src);
+      }
+    }
+    return paddedSlides;
+  }, [fallbackBgSlides, slides]);
 
   const promoSlides = useMemo(
     () =>
@@ -150,24 +189,84 @@ export default function HeroSection({ slides: _slides, clubName, tagline, descri
   }, [promos]);
 
   const [bgIndex, setBgIndex] = useState(0);
-  const [prevBg, setPrevBg] = useState<string | null>(null);
+  const [transitionBg, setTransitionBg] = useState<string | null>(null);
+  const [transitionTargetIndex, setTransitionTargetIndex] = useState<number | null>(null);
+  const [isBgTransitionVisible, setIsBgTransitionVisible] = useState(false);
+  const [isDesktopCopyRevealed, setIsDesktopCopyRevealed] = useState(false);
   const [promoIndex, setPromoIndex] = useState(initialPromoIndex);
+  const [loadedBackgrounds, setLoadedBackgrounds] = useState<Record<string, boolean>>({});
+  const [failedBackgrounds, setFailedBackgrounds] = useState<Record<string, boolean>>({});
   const [loadedPromos, setLoadedPromos] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!bgSlides.length) {
+      setBgIndex(0);
+      setTransitionBg(null);
+      setTransitionTargetIndex(null);
+      setIsBgTransitionVisible(false);
+      return;
+    }
+    setBgIndex((current) => current % bgSlides.length);
+  }, [bgSlides.length]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const desktopMedia = window.matchMedia("(min-width: 1024px)");
+    const updateRevealState = () => {
+      if (!desktopMedia.matches || window.scrollY > 16) {
+        setIsDesktopCopyRevealed(true);
+      }
+    };
+    const handleMediaChange = () => {
+      updateRevealState();
+    };
+
+    updateRevealState();
+    window.addEventListener("scroll", updateRevealState, { passive: true });
+    desktopMedia.addEventListener?.("change", handleMediaChange);
+
+    return () => {
+      window.removeEventListener("scroll", updateRevealState);
+      desktopMedia.removeEventListener?.("change", handleMediaChange);
+    };
+  }, []);
 
   useEffect(() => {
     setPromoIndex(initialPromoIndex);
   }, [initialPromoIndex]);
 
   useEffect(() => {
-    if (bgSlides.length < 2) return;
-    const timer = setInterval(() => {
-      setBgIndex((p) => {
-        setPrevBg(bgSlides[p] ?? null);
-        return (p + 1) % bgSlides.length;
-      });
+    if (transitionTargetIndex === null || !transitionBg || typeof window === "undefined") return;
+    const rafId = window.requestAnimationFrame(() => {
+      setIsBgTransitionVisible(true);
+    });
+    const timer = window.setTimeout(() => {
+      setBgIndex(transitionTargetIndex);
+      setTransitionBg(null);
+      setTransitionTargetIndex(null);
+      setIsBgTransitionVisible(false);
+    }, FADE_MS);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+    };
+  }, [transitionBg, transitionTargetIndex]);
+
+  useEffect(() => {
+    if (bgSlides.length < 2 || transitionTargetIndex !== null) return;
+    const nextIndex = (bgIndex + 1) % bgSlides.length;
+    const nextBg = bgSlides[nextIndex];
+    const nextReady = !!nextBg && !!loadedBackgrounds[nextBg];
+    if (!nextReady) return;
+    const timer = setTimeout(() => {
+      const targetBg = bgSlides[nextIndex];
+      if (!targetBg || !loadedBackgrounds[targetBg] || nextIndex === bgIndex) return;
+      setIsBgTransitionVisible(false);
+      setTransitionTargetIndex(nextIndex);
+      setTransitionBg(targetBg);
     }, AUTO_SWITCH);
-    return () => clearInterval(timer);
-  }, [bgSlides.length]);
+    return () => clearTimeout(timer);
+  }, [bgIndex, bgSlides, loadedBackgrounds, transitionTargetIndex]);
 
   useEffect(() => {
     if (typeof window === "undefined" || promoSlides.length === 0) return;
@@ -213,79 +312,58 @@ export default function HeroSection({ slides: _slides, clubName, tagline, descri
     return () => clearTimeout(timer);
   }, [promos, promoIndex, loadedPromos]);
 
-  const [edgeColors, setEdgeColors] = useState<Record<string, string>>({});
   const [l1, l2, l3] = splitHeading(tagline ?? "КЛУБ ДЛЯ ТЕХ, КТО ВЫБИРАЕТ РЕЗУЛЬТАТ");
-  const heroDescriptionVariants = useMemo<ReactNode[]>(() => {
-    return [
-      (
-        <>
-          <span className="hidden md:inline">
-            Лыжи, лыжероллеры и ОФП. Технично и с удовольствием<br />под руководством Габриеллы Калугер и Андрея Краснова.
-          </span>
-          <span className="md:hidden inline">
-            <span>Лыжи, лыжероллеры и ОФП.</span>
-            <br />
-            <span>Технично и с удовольствием</span>
-            <br />
-            <span>под руководством Габриеллы</span>
-            <br />
-            <span>Калугер и Андрея Краснова.</span>
-          </span>
-        </>
-      ),
-      (
-        <>
-          <span className="hidden md:inline">
-            Современные методики, забота о здоровье учеников<br />и индивидуальный подход.
-          </span>
-          <span className="md:hidden inline">
-            <span>Современные методики,</span>
-            <br />
-            <span>забота о здоровье учеников</span>
-            <br />
-            <span>и индивидуальный подход.</span>
-          </span>
-        </>
-      ),
-      (
-        <>
-          <span className="hidden md:inline">
-            Помогаем добиваться результатов новичкам<br />и опытным спортсменам в Санкт-Петербурге и онлайн.
-          </span>
-          <span className="md:hidden inline">
-            <span>Помогаем добиваться результатов</span>
-            <br />
-            <span>новичкам и опытным спортсменам</span>
-            <br />
-            <span>в Санкт-Петербурге</span>
-            <br />
-            <span>и онлайн.</span>
-          </span>
-        </>
-      ),
-    ];
-  }, []);
-  const fallbackDescription = description ?? "Лыжи, роллеры и бег под руководством Габриеллы Калугер и Андрея Краснова.";
+  const [edgeColors, setEdgeColors] = useState<Record<string, string>>({});
+  const heroDescriptionVariants = useMemo(
+    () => (description ?? "")
+      .split(/\r?\n\s*\r?\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean),
+    [description],
+  );
+  const activeSlideIndex = transitionTargetIndex ?? bgIndex;
+  const switchSlide = (index: number) => {
+    const targetBg = bgSlides[index];
+    if (!targetBg || !loadedBackgrounds[targetBg] || index === activeSlideIndex || transitionTargetIndex !== null) return;
+    setIsBgTransitionVisible(false);
+    setTransitionTargetIndex(index);
+    setTransitionBg(targetBg);
+  };
+  const fallbackDescription = description ?? "";
   const descNode = heroDescriptionVariants.length
-    ? heroDescriptionVariants[bgIndex % heroDescriptionVariants.length]
+    ? heroDescriptionVariants[activeSlideIndex % heroDescriptionVariants.length]
     : fallbackDescription;
-
-  useEffect(() => {
-    if (!prevBg) return;
-    const t = setTimeout(() => setPrevBg(null), FADE_MS);
-    return () => clearTimeout(t);
-  }, [prevBg]);
+  const heroCopyAnimationStyle = { "--hero-copy-duration": `${AUTO_SWITCH}ms` } as CSSProperties;
 
   // Preload all backgrounds once on mount to make crossfade smooth
   useEffect(() => {
     if (typeof window === "undefined") return;
     bgSlides.forEach((src) => {
+      if (!src || loadedBackgrounds[src] || failedBackgrounds[src]) return;
       const img = new window.Image();
-      img.src = src;
-      (img as any).decoding = "async";
+      img.decoding = "async";
       (img as any).fetchPriority = "high";
+      img.src = src;
+      if (img.complete && img.naturalWidth > 0) {
+        img.decode?.()
+          .catch(() => undefined)
+          .finally(() => {
+            setLoadedBackgrounds((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+          });
+        return;
+      }
+      img.onload = () => {
+        img.decode?.()
+          .catch(() => undefined)
+          .finally(() => {
+            setLoadedBackgrounds((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+          });
+      };
+      img.onerror = () => {
+        setFailedBackgrounds((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+      };
     });
-  }, [bgSlides]);
+  }, [bgSlides, failedBackgrounds, loadedBackgrounds]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -309,126 +387,177 @@ export default function HeroSection({ slides: _slides, clubName, tagline, descri
   // Wordmark now rendered as text using Halenoir (self-hosted); PNG/SVG is no longer needed
 
   return (
-    <section className="relative overflow-hidden rounded-[36px] text-gabi-dark shadow-glow" style={edgeStyle}>
-      <div className="absolute inset-0 z-0" aria-hidden>
-        {prevBg && (
-          <img
-            src={prevBg}
-            alt=""
-            className="hero-bg-image absolute inset-0 h-full w-full object-cover pointer-events-none fade-out"
-            loading="eager"
-          />
-        )}
-        {currentBg && (
-          <img
-            src={currentBg}
-            alt="Hero background"
-            className="hero-bg-image absolute inset-0 h-full w-full object-cover pointer-events-none fade-in"
-            loading="eager"
-          />
-        )}
-      </div>
-      <div className="absolute inset-0 hero-edge-bleed" aria-hidden />
-      <div className="absolute inset-0 hero-haze" aria-hidden />
-
-      <div className="relative z-20 px-6 py-10 md:px-12 lg:px-16 md:py-12 lg:py-14">
-        <div className="grid items-start gap-8 md:grid-cols-[1.2fr_0.8fr]">
-          <div className="max-w-3xl">
-            <div className="space-y-4">
-              {/* Wordmark as text (Halenoir) */}
-              <div
-                className="font-wordmark text-[42px] leading-none md:text-[56px] lg:text-[72px]"
-                style={{ color: "rgb(20, 80, 170)" }}
-              >
-                GABI
-              </div>
-              <h1
-                className="font-wordmark text-3xl uppercase tracking-[0.18em] leading-[1.05] md:text-5xl"
-                style={{ color: "#FF6A00" }}
-              >
-                {l1}
-                {l2 && (<><br />{l2}</>)}
-                {l3 && (<><br />{l3}</>)}
-              </h1>
-
-              <p className="hero-desc max-w-2xl text-base text-slate-700 md:text-lg">{descNode}</p>
-            </div>
-
-            {/* Primary CTA */}
-            <LeadCtaButton
-              label="Присоединиться к GABI"
-              className="btn-primary mt-6"
-              source="hero-cta"
-              style={{ backgroundColor: "rgb(20, 80, 170)", borderRadius: 14, padding: "16px 28px" }}
+    <div>
+      <section className="relative overflow-hidden rounded-[36px] text-gabi-dark shadow-glow" style={edgeStyle}>
+        <div className="absolute inset-0 z-0" aria-hidden>
+          {currentBg && (
+            <img
+              key={`hero-current-${currentBg}`}
+              src={currentBg}
+              alt="Hero background"
+              className="hero-bg-image absolute inset-0 h-full w-full object-cover pointer-events-none"
+              loading="eager"
             />
+          )}
+          {transitionBg && (
+            <img
+              key={`hero-transition-${transitionBg}`}
+              src={transitionBg}
+              alt=""
+              className={clsx(
+                "hero-bg-image hero-bg-crossfade absolute inset-0 h-full w-full object-cover pointer-events-none",
+                isBgTransitionVisible && "hero-bg-crossfade-visible",
+              )}
+              loading="eager"
+            />
+          )}
+        </div>
+        <div className="absolute inset-0 hero-edge-bleed" aria-hidden />
+        <div className="absolute inset-0 hero-haze" aria-hidden />
+        <div className="relative z-20 px-6 py-10 md:px-12 lg:px-16 md:py-12 lg:py-14">
+          <div className="grid items-start gap-8 md:grid-cols-[1.2fr_0.8fr]">
+            <div className="max-w-3xl">
+              <div className="space-y-4">
+                {/* Wordmark as text (Halenoir) */}
+                <div
+                  className="font-wordmark text-[42px] leading-none md:text-[56px] lg:text-[72px]"
+                  style={{ color: "rgb(20, 80, 170)" }}
+                >
+                  GABI
+                </div>
+                <h1
+                  className="font-wordmark text-3xl uppercase leading-[1.05] tracking-[0.18em] md:text-5xl"
+                  style={{ color: "#FF6A00" }}
+                >
+                  {l1}
+                  {l2 && (
+                    <>
+                      <br />
+                      {l2}
+                    </>
+                  )}
+                  {l3 && (
+                    <>
+                      <br />
+                      {l3}
+                    </>
+                  )}
+                </h1>
+              </div>
 
-            <div className="mt-6 flex items-center gap-3 text-sm">
-              <div className="flex items-center gap-1">
-                <span className="h-3 w-3 rounded-full bg-emerald-300" aria-hidden />
-                <span className="hero-stat-text">Расписание обновляется ежедневно</span>
-              </div>
-              <div className="hidden items-center gap-1 md:flex">
-                <span className="h-3 w-3 rounded-full bg-white/70" aria-hidden />
-                <span className="hero-stat-text">200+ участников клуба</span>
-              </div>
+              {/* Primary CTA */}
+              <LeadCtaButton
+                label="Присоединиться к GABI"
+                className="btn-primary mt-6"
+                source="hero-cta"
+                style={{ backgroundColor: "rgb(20, 80, 170)", borderRadius: 14, padding: "16px 28px" }}
+              />
+
+              {bgSlides.length > 1 && (
+                <div className="mt-4 flex gap-2">
+                  {bgSlides.map((src, idx) => (
+                    <button
+                      key={src + String(idx)}
+                      onClick={() => switchSlide(idx)}
+                      className={clsx(
+                        "h-2.5 w-6 rounded-full transition",
+                        idx === activeSlideIndex ? "bg-white" : "bg-white/40 hover:bg-white/70",
+                        !loadedBackgrounds[src] && "cursor-not-allowed opacity-50 hover:bg-white/40",
+                      )}
+                      aria-label={`Слайд ${idx + 1}`}
+                      type="button"
+                      disabled={!loadedBackgrounds[src] || transitionTargetIndex !== null}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
-            {bgSlides.length > 1 && (
-              <div className="mt-4 flex gap-2">
-                {bgSlides.map((src, idx) => (
-                  <button
-                    key={src + String(idx)}
-                    onClick={() => {
-                      setPrevBg(currentBg);
-                      setBgIndex(idx);
-                    }}
-                    className={clsx("h-2.5 w-6 rounded-full transition", idx === bgIndex ? "bg-white" : "bg-white/40 hover:bg-white/70")}
-                    aria-label={`Слайд ${idx + 1}`}
-                    type="button"
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="hidden md:block">
-            <div className="relative h-[420px]">
-              {currentPromo && (
-                <a
-                  href={currentPromo.href}
-                  className="relative block h-full overflow-hidden rounded-3xl border border-white/40 bg-white/70 backdrop-blur shadow-glow"
-                >
-                  {promoSlides.map((promo, idx) =>
-                    promo.imageSrc ? (
-                      <img
-                        key={promo.id}
-                        src={promo.imageSrc}
-                        alt={promo.title}
-                        className={clsx(
-                          "absolute inset-0 h-full w-full object-cover transition-opacity duration-700",
-                          idx === promoIndex ? "opacity-100" : "opacity-0",
-                        )}
-                        style={{ willChange: "opacity", backfaceVisibility: "hidden", transform: "translateZ(0)" }}
-                      />
-                    ) : null,
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/10 to-transparent" />
-                  <div className="absolute bottom-0 left-0 right-0 p-5">
-                    <div className="text-xs uppercase tracking-[0.2em] text-white/80">
-                      {currentPromo.label ??
-                        (typeof currentPromo.id === "string" && currentPromo.id.startsWith("article-")
-                          ? "Статья"
-                          : "Анонс")}
+            <div className="hidden md:block">
+              <div className="relative h-[420px]">
+                {currentPromo && (
+                  <a
+                    href={currentPromo.href}
+                    className="relative block h-full overflow-hidden rounded-3xl border border-white/40 bg-white/70 backdrop-blur shadow-glow"
+                  >
+                    {promoSlides.map((promo, idx) =>
+                      promo.imageSrc ? (
+                        <img
+                          key={promo.id}
+                          src={promo.imageSrc}
+                          alt={promo.title}
+                          className={clsx(
+                            "absolute inset-0 h-full w-full object-cover transition-opacity duration-700",
+                            idx === promoIndex ? "opacity-100" : "opacity-0",
+                          )}
+                          style={{ willChange: "opacity", backfaceVisibility: "hidden", transform: "translateZ(0)" }}
+                        />
+                      ) : null,
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/10 to-transparent" />
+                    <div className="absolute bottom-0 left-0 right-0 p-5">
+                      <div className="text-xs uppercase tracking-[0.2em] text-white/80">
+                        {currentPromo.label ??
+                          (typeof currentPromo.id === "string" && currentPromo.id.startsWith("article-")
+                            ? "Статья"
+                            : "Анонс")}
+                      </div>
+                      <div className="text-lg font-semibold text-white">{currentPromo.title}</div>
+                      {currentPromo.subtitle && <div className="text-white/80">{currentPromo.subtitle}</div>}
                     </div>
-                    <div className="text-lg font-semibold text-white">{currentPromo.title}</div>
-                    {currentPromo.subtitle && <div className="text-white/80">{currentPromo.subtitle}</div>}
-                  </div>
-                </a>
-              )}
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      {!hideRotatingCopy && descNode && (
+        <div
+          className={clsx(
+            "hero-rotating-copy-shell w-full px-1 text-center",
+            isDesktopCopyRevealed && "is-visible",
+          )}
+        >
+          <div className="hero-rotating-copy-block">
+            <p
+              key={`hero-rotating-copy-${activeSlideIndex}-${isDesktopCopyRevealed ? "visible" : "hidden"}`}
+              className={clsx(
+                "hero-rotating-copy",
+                isDesktopCopyRevealed && "hero-rotating-copy-animate",
+              )}
+              style={heroCopyAnimationStyle}
+            >
+              {descNode}
+            </p>
+            {heroDescriptionVariants.length > 1 && (
+              <div className="hero-rotating-copy-dots" aria-label="Навигация по текстовым слайдам" role="tablist">
+                {heroDescriptionVariants.map((_, idx) => {
+                  const targetBg = bgSlides[idx];
+                  const isReady = !!targetBg && !!loadedBackgrounds[targetBg];
+                  return (
+                    <button
+                      key={`hero-copy-dot-${idx}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={idx === activeSlideIndex}
+                      aria-label={`Текстовый слайд ${idx + 1}`}
+                      className={clsx(
+                        "hero-rotating-copy-dot",
+                        idx === activeSlideIndex && "hero-rotating-copy-dot-active",
+                        !isReady && "hero-rotating-copy-dot-disabled",
+                      )}
+                      onClick={() => switchSlide(idx)}
+                      disabled={!isReady || transitionTargetIndex !== null}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -8,6 +8,8 @@ from .models import (
     SessionTariff,
     SessionTariffPrice,
     TrainingDirection,
+    TrainingDirectionLocation,
+    TrainingDirectionPhoto,
     TrainingPlan,
     TrainingPlanBenefit,
     TrainingSession,
@@ -25,7 +27,7 @@ class LevelTagSerializer(serializers.ModelSerializer):
 class TrainingDirectionSerializer(serializers.ModelSerializer):
     class Meta:
         model = TrainingDirection
-        fields = ("id", "title", "description", "icon")
+        fields = ("id", "title", "description", "icon", "slug", "is_active")
 
 
 class LocationSerializer(serializers.ModelSerializer):
@@ -176,3 +178,65 @@ class TrainingSessionSerializer(serializers.ModelSerializer):
 
     def get_duration(self, obj: TrainingSession) -> int:
         return obj.duration_minutes()
+
+
+class TrainingDirectionPublicSerializer(TrainingDirectionSerializer):
+    cover_image = serializers.SerializerMethodField()
+
+    class Meta(TrainingDirectionSerializer.Meta):
+        fields = TrainingDirectionSerializer.Meta.fields + (
+            "order",
+            "benefits",
+            "first_session_details",
+            "cover_image",
+        )
+
+    def get_cover_image(self, obj: TrainingDirection):
+        first_photo = next(iter(obj.photos.all()), None)
+        if not first_photo or not getattr(first_photo, "image", None):
+            return None
+        try:
+            return first_photo.image.url
+        except Exception:
+            return None
+
+
+class TrainingDirectionPhotoSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TrainingDirectionPhoto
+        fields = ("id", "image", "caption", "order")
+
+    def get_image(self, obj: TrainingDirectionPhoto):
+        image = getattr(obj, "image", None)
+        if not image:
+            return None
+        try:
+            return image.url
+        except Exception:
+            return None
+
+
+class TrainingDirectionLocationSerializer(serializers.ModelSerializer):
+    title = serializers.CharField(source="location.title", read_only=True)
+    address = serializers.CharField(source="location.address", read_only=True)
+    latitude = serializers.FloatField(source="location.latitude", read_only=True)
+    longitude = serializers.FloatField(source="location.longitude", read_only=True)
+
+    class Meta:
+        model = TrainingDirectionLocation
+        fields = ("id", "order", "title", "address", "latitude", "longitude")
+
+
+class TrainingDirectionDetailSerializer(TrainingDirectionPublicSerializer):
+    locations = TrainingDirectionLocationSerializer(
+        many=True, read_only=True, source="direction_locations"
+    )
+    photos = TrainingDirectionPhotoSerializer(many=True, read_only=True)
+
+    class Meta(TrainingDirectionPublicSerializer.Meta):
+        fields = TrainingDirectionPublicSerializer.Meta.fields + (
+            "locations",
+            "photos",
+        )

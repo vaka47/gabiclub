@@ -5,11 +5,13 @@ import { AnimatePresence, motion } from "framer-motion";
 
 import { submitLead } from "@/lib/api";
 import type { LeadFormData, LeadFormInitial } from "@/lib/types";
+import { useDialogKeyboard } from "@/lib/useDialogKeyboard";
 
 type LeadFormModalProps = {
   open: boolean;
   onClose: () => void;
   initialData?: LeadFormInitial;
+  copy?: Record<string, string>;
 };
 
 type FormState = LeadFormData & { status: "idle" | "loading" | "success" | "error"; error?: string };
@@ -34,8 +36,11 @@ const modalVariants = {
   exit: { opacity: 0, y: 20, scale: 0.97 },
 };
 
-export default function LeadFormModal({ open, onClose, initialData }: LeadFormModalProps) {
+export default function LeadFormModal({ open, onClose, initialData, copy }: LeadFormModalProps) {
+  const dialogRef = useDialogKeyboard(open, onClose);
   const [formState, setFormState] = useState<FormState>(initialFormState);
+  const contextTitle = initialData?.contextTitle?.trim();
+  const isProductRequest = Boolean(contextTitle);
 
   useEffect(() => {
     if (open) {
@@ -46,19 +51,6 @@ export default function LeadFormModal({ open, onClose, initialData }: LeadFormMo
       });
     }
   }, [open, initialData]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [open, onClose]);
 
   const handleChange = (field: keyof LeadFormData) =>
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -105,7 +97,7 @@ export default function LeadFormModal({ open, onClose, initialData }: LeadFormMo
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/40 backdrop-blur-sm"
+          className="fixed inset-0 z-[300] flex items-center justify-center bg-slate-950/40 backdrop-blur-sm"
           initial="hidden"
           animate="visible"
           exit="hidden"
@@ -113,6 +105,11 @@ export default function LeadFormModal({ open, onClose, initialData }: LeadFormMo
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lead-form-title"
+            tabIndex={-1}
             className="relative mx-4 w-full max-w-xl"
             variants={modalVariants}
             initial="hidden"
@@ -133,10 +130,12 @@ export default function LeadFormModal({ open, onClose, initialData }: LeadFormMo
                 </button>
 
                 <div className="mb-6 flex flex-col gap-2 pr-8">
-                  <span className="badge w-fit">Запишитесь в клуб</span>
-                  <h3 className="text-2xl font-semibold text-gabi-dark">Заявка на тренировку</h3>
+                  <span className="badge w-fit">{isProductRequest ? "Магазин Gabi" : "Запишитесь в клуб"}</span>
+                  <h3 id="lead-form-title" className="text-2xl font-semibold text-gabi-dark">
+                    {isProductRequest ? "Заявка по товару" : "Заявка на тренировку"}
+                  </h3>
                   <p className="text-sm text-gray-500">
-                    Оставьте контакты — тренер ответит в течение рабочего дня.
+                    {copy?.[isProductRequest ? "forms.product_intro" : "forms.intro"]}
                   </p>
                 </div>
 
@@ -164,12 +163,16 @@ export default function LeadFormModal({ open, onClose, initialData }: LeadFormMo
                     </label>
                   </div>
                   <label className="flex flex-col gap-2 text-sm font-medium text-gray-600">
-                    Направление / цель
+                    {isProductRequest ? "Товар / размер" : "Направление / цель"}
                     <input
                       value={formState.preferred_direction}
                       onChange={handleChange("preferred_direction")}
                       className="rounded-xl border border-slate-200 px-4 py-3 text-base shadow-sm focus:border-gabi-blue focus:outline-none focus:ring-2 focus:ring-gabi-blue/40"
-                    placeholder="Например: Подготовка к трейлу"
+                      placeholder={
+                        isProductRequest
+                          ? "Например: размер M или нужен совет по посадке"
+                          : "Например: Подготовка к трейлу"
+                      }
                     />
                   </label>
                   <label className="flex flex-col gap-2 text-sm font-medium text-gray-600">
