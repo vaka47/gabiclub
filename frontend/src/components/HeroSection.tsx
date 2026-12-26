@@ -22,7 +22,7 @@ type HeroSectionProps = {
   slides: HeroSlide[];
   clubName: string;
   tagline?: string;
-  description?: string;
+  copySlides: string[];
   promos?: PromoItem[];
   hideRotatingCopy?: boolean;
 };
@@ -118,7 +118,7 @@ export default function HeroSection({
   slides,
   clubName: _clubName,
   tagline,
-  description,
+  copySlides,
   promos = [],
   hideRotatingCopy = false,
 }: HeroSectionProps) {
@@ -142,18 +142,7 @@ export default function HeroSection({
       .map((slide) => resolveMediaUrl(slide.image) ?? slide.image)
       .filter(Boolean) as string[];
 
-    if (!dynamicSlides.length) {
-      return fallbackBgSlides.slice(0, 3);
-    }
-
-    const paddedSlides = [...dynamicSlides.slice(0, 3)];
-    for (const src of fallbackBgSlides) {
-      if (paddedSlides.length >= 3) break;
-      if (!paddedSlides.includes(src)) {
-        paddedSlides.push(src);
-      }
-    }
-    return paddedSlides;
+    return dynamicSlides.length ? dynamicSlides : fallbackBgSlides;
   }, [fallbackBgSlides, slides]);
 
   const promoSlides = useMemo(
@@ -314,13 +303,18 @@ export default function HeroSection({
 
   const [l1, l2, l3] = splitHeading(tagline ?? "КЛУБ ДЛЯ ТЕХ, КТО ВЫБИРАЕТ РЕЗУЛЬТАТ");
   const [edgeColors, setEdgeColors] = useState<Record<string, string>>({});
-  const heroDescriptionVariants = useMemo(
-    () => (description ?? "")
-      .split(/\r?\n\s*\r?\n/)
-      .map((paragraph) => paragraph.trim())
-      .filter(Boolean),
-    [description],
-  );
+  const [copyIndex, setCopyIndex] = useState(0);
+  const activeCopy = copyIndex % Math.max(1, copySlides.length);
+  useEffect(() => {
+    if (hideRotatingCopy || !isDesktopCopyRevealed || copySlides.length < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setTimeout(
+      () => setCopyIndex((activeCopy + 1) % copySlides.length),
+      AUTO_SWITCH,
+    );
+    return () => window.clearTimeout(timer);
+  }, [activeCopy, copySlides.length, hideRotatingCopy, isDesktopCopyRevealed]);
+
   const activeSlideIndex = transitionTargetIndex ?? bgIndex;
   const switchSlide = (index: number) => {
     const targetBg = bgSlides[index];
@@ -329,12 +323,6 @@ export default function HeroSection({
     setTransitionTargetIndex(index);
     setTransitionBg(targetBg);
   };
-  const fallbackDescription = description ?? "";
-  const descNode = heroDescriptionVariants.length
-    ? heroDescriptionVariants[activeSlideIndex % heroDescriptionVariants.length]
-    : fallbackDescription;
-  const heroCopyAnimationStyle = { "--hero-copy-duration": `${AUTO_SWITCH}ms` } as CSSProperties;
-
   // Preload all backgrounds once on mount to make crossfade smooth
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -513,46 +501,28 @@ export default function HeroSection({
         </div>
       </section>
 
-      {!hideRotatingCopy && descNode && (
-        <div
-          className={clsx(
-            "hero-rotating-copy-shell w-full px-1 text-center",
-            isDesktopCopyRevealed && "is-visible",
-          )}
-        >
+      {!hideRotatingCopy && copySlides.length > 0 && (
+        <div className={clsx("hero-rotating-copy-shell w-full text-center", isDesktopCopyRevealed && "is-visible")}>
           <div className="hero-rotating-copy-block">
-            <p
-              key={`hero-rotating-copy-${activeSlideIndex}-${isDesktopCopyRevealed ? "visible" : "hidden"}`}
-              className={clsx(
-                "hero-rotating-copy",
-                isDesktopCopyRevealed && "hero-rotating-copy-animate",
-              )}
-              style={heroCopyAnimationStyle}
-            >
-              {descNode}
-            </p>
-            {heroDescriptionVariants.length > 1 && (
-              <div className="hero-rotating-copy-dots" aria-label="Навигация по текстовым слайдам" role="tablist">
-                {heroDescriptionVariants.map((_, idx) => {
-                  const targetBg = bgSlides[idx];
-                  const isReady = !!targetBg && !!loadedBackgrounds[targetBg];
-                  return (
-                    <button
-                      key={`hero-copy-dot-${idx}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={idx === activeSlideIndex}
-                      aria-label={`Текстовый слайд ${idx + 1}`}
-                      className={clsx(
-                        "hero-rotating-copy-dot",
-                        idx === activeSlideIndex && "hero-rotating-copy-dot-active",
-                        !isReady && "hero-rotating-copy-dot-disabled",
-                      )}
-                      onClick={() => switchSlide(idx)}
-                      disabled={!isReady || transitionTargetIndex !== null}
-                    />
-                  );
-                })}
+            <div className="hero-copy-stack">
+              {copySlides.map((copy, idx) => (
+                <p key={idx} className="hero-rotating-copy" aria-hidden={idx !== activeCopy}>
+                  {copy}
+                </p>
+              ))}
+            </div>
+            {copySlides.length > 1 && (
+              <div className="hero-rotating-copy-dots" aria-label="Навигация по текстовым слайдам" role="group">
+                {copySlides.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-pressed={idx === activeCopy}
+                    aria-label={'Текстовый слайд ' + (idx + 1)}
+                    className={clsx("hero-rotating-copy-dot", idx === activeCopy && "hero-rotating-copy-dot-active")}
+                    onClick={() => setCopyIndex(idx)}
+                  />
+                ))}
               </div>
             )}
           </div>

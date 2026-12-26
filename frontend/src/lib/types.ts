@@ -17,6 +17,7 @@ export type TrainingDirection = {
   cover_image?: string | null;
   locations?: DirectionLocation[];
   photos?: DirectionPhoto[];
+  session_tariffs?: SessionTariff[];
 };
 
 export type Location = {
@@ -97,6 +98,8 @@ export type SessionTariffPrice = {
 };
 
 export type SessionTariff = {
+  direction_slug?: string | null;
+  detail_items?: Array<{ id: number; subtitle: string; description: string; order: number }>;
   id: number;
   title: string;
   description?: string;

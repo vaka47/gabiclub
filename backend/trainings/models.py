@@ -196,6 +196,11 @@ class TrainingPlanBenefit(models.Model):
 
 
 class SessionTariff(models.Model):
+    direction_slug = models.SlugField(
+        "Адрес карточки только для направлений", max_length=180, allow_unicode=True,
+        unique=True, blank=True, null=True,
+        help_text="Оставьте пустым для общего раздела тарифов.",
+    )
     title = models.CharField("Название", max_length=160)
     category = models.CharField(
         "Тип тарифа", max_length=32, choices=SessionTariffCategory.choices, blank=True
@@ -344,3 +349,48 @@ class SessionAttachment(models.Model):
 
     def __str__(self) -> str:
         return self.title or self.file.name
+
+
+class SessionTariffDetailItem(models.Model):
+    tariff = models.ForeignKey(
+        SessionTariff, related_name="detail_items", on_delete=models.CASCADE
+    )
+    subtitle = models.CharField("Подзаголовок", max_length=180)
+    description = models.TextField("Пояснение", blank=True)
+    order = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Пункт под описанием тарифа занятия"
+        verbose_name_plural = "Пункты под описанием тарифов занятий"
+
+    def __str__(self) -> str:
+        return self.subtitle
+
+
+class TrainingDirectionTariff(models.Model):
+    direction = models.ForeignKey(
+        TrainingDirection,
+        related_name="direction_tariffs",
+        on_delete=models.CASCADE,
+    )
+    tariff = models.ForeignKey(
+        SessionTariff,
+        related_name="direction_links",
+        on_delete=models.CASCADE,
+    )
+    order = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Тариф направления"
+        verbose_name_plural = "Тарифы направлений"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("direction", "tariff"),
+                name="unique_training_direction_tariff",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.direction} — {self.tariff}"

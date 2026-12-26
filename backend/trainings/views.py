@@ -5,6 +5,7 @@ from datetime import date
 from django.utils.dateparse import parse_date
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
+from rest_framework.generics import RetrieveAPIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,6 +21,7 @@ from .models import (
 )
 from .serializers import (
     CoachSerializer,
+    DirectionTariffDetailSerializer,
     LevelTagSerializer,
     LocationSerializer,
     SessionTariffSerializer,
@@ -96,7 +98,7 @@ class TrainingPlanViewSet(viewsets.ReadOnlyModelViewSet):
 
 class SessionTariffViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = SessionTariffSerializer
-    queryset = SessionTariff.objects.prefetch_related("prices").order_by(
+    queryset = SessionTariff.objects.filter(direction_slug__isnull=True).prefetch_related("prices").order_by(
         "category", "order", "id"
     )
     filter_backends = (DjangoFilterBackend,)
@@ -205,7 +207,26 @@ class TrainingDirectionViewSet(viewsets.ReadOnlyModelViewSet):
         .order_by("order", "title")
     )
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.action == "retrieve":
+            return qs.prefetch_related("direction_tariffs__tariff__prices")
+        return qs
+
     def get_serializer_class(self):
         if self.action == "retrieve":
             return TrainingDirectionDetailSerializer
         return TrainingDirectionPublicSerializer
+
+
+class DirectionTariffDetailView(RetrieveAPIView):
+    serializer_class = DirectionTariffDetailSerializer
+    lookup_field = "direction_slug"
+    queryset = (
+        SessionTariff.objects.filter(
+            direction_slug__isnull=False,
+            direction_links__direction__is_active=True,
+            direction_links__direction__slug__in=("ski", "skiinginsummer"),
+        )
+        .distinct().prefetch_related("prices", "detail_items")
+    )

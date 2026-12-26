@@ -7,6 +7,7 @@ from .models import (
     SessionAttachment,
     SessionTariff,
     SessionTariffPrice,
+    SessionTariffDetailItem,
     TrainingDirection,
     TrainingDirectionLocation,
     TrainingDirectionPhoto,
@@ -229,14 +230,39 @@ class TrainingDirectionLocationSerializer(serializers.ModelSerializer):
         fields = ("id", "order", "title", "address", "latitude", "longitude")
 
 
+class TariffDetailItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SessionTariffDetailItem
+        fields = ("id", "subtitle", "description", "order")
+
+
+class DirectionTariffSerializer(SessionTariffSerializer):
+    class Meta(SessionTariffSerializer.Meta):
+        fields = SessionTariffSerializer.Meta.fields + ("direction_slug",)
+
+
+class DirectionTariffDetailSerializer(DirectionTariffSerializer):
+    detail_items = TariffDetailItemSerializer(many=True, read_only=True)
+
+    class Meta(DirectionTariffSerializer.Meta):
+        fields = DirectionTariffSerializer.Meta.fields + ("detail_items",)
+
+
 class TrainingDirectionDetailSerializer(TrainingDirectionPublicSerializer):
     locations = TrainingDirectionLocationSerializer(
         many=True, read_only=True, source="direction_locations"
     )
     photos = TrainingDirectionPhotoSerializer(many=True, read_only=True)
+    session_tariffs = serializers.SerializerMethodField()
+
+    def get_session_tariffs(self, obj):
+        return DirectionTariffSerializer(
+            [link.tariff for link in obj.direction_tariffs.all()], many=True
+        ).data
 
     class Meta(TrainingDirectionPublicSerializer.Meta):
         fields = TrainingDirectionPublicSerializer.Meta.fields + (
             "locations",
             "photos",
+            "session_tariffs",
         )

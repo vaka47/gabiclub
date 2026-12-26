@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import CampGallery from "@/components/CampGallery";
 import DirectionLocationCircles from "@/components/DirectionLocationCircles";
+import SessionTariffCarousel from "@/components/SessionTariffCarousel";
 import LeadCtaButton from "@/components/LeadCtaButton";
 import { getTrainingDirectionBySlug } from "@/lib/api";
 
@@ -28,6 +29,7 @@ export default async function TrainingDirectionPage({
     return null;
   }
 
+  const tariffs = direction.session_tariffs ?? [];
   const locations = [...(direction.locations ?? [])].sort(
     (a, b) => (a.order ?? 0) - (b.order ?? 0),
   );
@@ -66,7 +68,7 @@ export default async function TrainingDirectionPage({
                   message: `Хочу узнать подробнее про направление "${direction.title}"`,
                 }}
               />
-              <a href="/pricing" className="btn-secondary">
+              <a href={tariffs.length ? "#session-tariffs" : "/pricing"} className="btn-secondary">
                 Тарифы
               </a>
             </div>
@@ -148,6 +150,12 @@ export default async function TrainingDirectionPage({
           </div>
           <DirectionLocationCircles locations={locations} />
         </section>
+      )}
+
+      {tariffs.length > 0 && (
+        <div id="session-tariffs" className="scroll-mt-40">
+          <SessionTariffCarousel tariffs={tariffs} compactHeading />
+        </div>
       )}
 
       {photos.length > 0 && (

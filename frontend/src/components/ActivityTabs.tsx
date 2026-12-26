@@ -86,6 +86,9 @@ export default function ActivityTabs({ directions }: ActivityTabsProps) {
       viewport={{ once: true, amount: 0.2 }}
       transition={{ duration: 0.6, ease: "easeOut" }}
     >
+      <h2 data-activity-tabs-heading className="section-title section-accent section-accent-centered text-center">
+        Выберите тренировку
+      </h2>
       <div className="space-y-7 md:space-y-8">
         {rows.map((row, rowIndex) => (
           <div

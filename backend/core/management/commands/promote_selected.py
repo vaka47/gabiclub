@@ -1,4 +1,6 @@
 """Rehearse on a copy first. Reads only the selected tables from a SQLite snapshot."""
+from collections import Counter
+from decimal import Decimal
 import hashlib
 from pathlib import Path
 import shutil
@@ -14,9 +16,15 @@ from core.models import ClubProfile, HeroSlide, SiteText
 from shop.models import Product, ProductImage, ProductSize
 from trainings.models import (
     Coach, Location, TrainingDirection, TrainingDirectionLocation, TrainingDirectionPhoto,
+    TrainingDirectionTariff, SessionTariff, SessionTariffPrice, SessionTariffDetailItem,
 )
 
 DIRECTIONS = {"ski": "Лыжи", "skiinginsummer": "Тренировки в лыжном тоннеле"}
+TARIFFS = {
+    "ski": {"групповая-тренировка", "индивидуальная-тренировка",
+            "абонемент-на-месяц-в-группу-начинающих"},
+    "skiinginsummer": {"индивидуальная-тренировка", "парная-тренировка"},
+}
 COPY = {
     "home.coaches_intro", "home.cta_title", "home.cta_body",
     "camps.intro", "camps.join_body", "shop.title", "shop.intro", "shop.contact_note",
@@ -124,6 +132,8 @@ class Command(BaseCommand):
         for field in model._meta.concrete_fields:
             if field.primary_key or field.is_relation or not field.editable:
                 continue
+            if model is SessionTariff and field.name == "direction_slug":
+                continue
             value = row[field.column]
             if isinstance(field, models.DecimalField) and value is not None:
                 value = str(value)
@@ -175,7 +185,48 @@ class Command(BaseCommand):
                 values["title"] = values["address"] or f'{values["latitude"]}, {values["longitude"]}'
             place, _ = Location.objects.get_or_create(**values)
             TrainingDirectionLocation.objects.create(direction=target, location=place, order=link["order"])
+        self.tariffs(target, row["id"])
         self.stdout.write(f"Direction: {slug}")
+
+    def tariffs(self, direction, source_id):
+        # Match by name and every labelled price, never by IDs between databases.
+        links = self.rows(TrainingDirectionTariff, direction_id=source_id)
+        seen = set()
+        direction.direction_tariffs.all().delete()
+        for link in links:
+            row = self.one(SessionTariff, id=link["tariff_id"])
+            slug = row["slug"]
+            if slug not in TARIFFS[direction.slug] or slug in seen:
+                raise CommandError(f"Unexpected tariff for {direction.slug}: {slug}")
+            seen.add(slug)
+            prices = self.rows(SessionTariffPrice, tariff_id=row["id"])
+            if not prices:
+                raise CommandError(f"Missing prices: {slug}")
+            expected = Counter((p["label"].strip(), Decimal(str(p["price"]))) for p in prices)
+            candidates = SessionTariff.objects.filter(
+                direction_slug__isnull=True, title=row["title"]
+            ).prefetch_related("prices")
+            matching = [
+                tariff for tariff in candidates
+                if Counter((p.label.strip(), p.price) for p in tariff.prices.all()) == expected
+            ]
+            if len(matching) > 1:
+                raise CommandError(f"Ambiguous production tariff: {slug}")
+            if matching:
+                target = matching[0]
+                self.stdout.write(f"Existing price list: {slug}")
+            else:
+                target, _ = SessionTariff.objects.update_or_create(
+                    direction_slug=slug, defaults=self.values(SessionTariff, row)
+                )
+                self.children(SessionTariffPrice, "tariff", target, row["id"])
+                self.children(SessionTariffDetailItem, "tariff", target, row["id"])
+                self.stdout.write(f"Direction-only price list: {slug}")
+            TrainingDirectionTariff.objects.create(
+                direction=direction, tariff=target, order=link["order"]
+            )
+        if seen != TARIFFS[direction.slug]:
+            raise CommandError(f"Check tariff links for {direction.slug}")
 
     def camp(self, slug):
         row = self.one(Camp, slug=slug)

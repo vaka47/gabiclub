@@ -9,10 +9,13 @@ from django.db import connection
 from django.test import TransactionTestCase
 
 from camps.models import Camp, CampGalleryImage
-from core.management.commands.promote_selected import COPY, DIRECTIONS
+from core.management.commands.promote_selected import COPY, DIRECTIONS, TARIFFS
 from core.models import ClubProfile, HeroSlide, SiteText
 from shop.models import Product, ProductSize, ProductImage
-from trainings.models import TrainingDirection, Location, TrainingDirectionLocation, SessionTariff
+from trainings.models import (
+    TrainingDirection, Location, TrainingDirectionLocation, SessionTariff,
+    TrainingDirectionTariff, SessionTariffPrice, SessionTariffDetailItem,
+)
 
 
 class ContentPromotionTests(TransactionTestCase):
@@ -33,6 +36,14 @@ class ContentPromotionTests(TransactionTestCase):
         for slug, title in DIRECTIONS.items():
             item = TrainingDirection.objects.create(slug=slug, title=title, is_active=True)
             TrainingDirectionLocation.objects.create(direction=item, location=place)
+            for tariff_slug in sorted(TARIFFS[slug]):
+                tariff, created = SessionTariff.objects.get_or_create(
+                    direction_slug=tariff_slug, defaults={"title": tariff_slug}
+                )
+                if created:
+                    SessionTariffPrice.objects.create(tariff=tariff, price=3800, label="One")
+                    SessionTariffDetailItem.objects.create(tariff=tariff, subtitle="FAQ", description="Answer")
+                TrainingDirectionTariff.objects.create(direction=item, tariff=tariff)
         product = Product.objects.create(name="Vest", price=100)
         ProductImage.objects.create(product=product, image="photo.jpg")
         ProductSize.objects.create(product=product, label="M")
@@ -41,6 +52,8 @@ class ContentPromotionTests(TransactionTestCase):
         CampGalleryImage.objects.create(camp=camp, image="photo.jpg")
         db = sqlite3.connect(self.source)
         connection.connection.backup(db)
+        db.execute("ALTER TABLE trainings_sessiontariff RENAME COLUMN direction_slug TO slug")
+        db.commit()
         db.close()
         ClubProfile.objects.update(mission="live", hero_description="old")
         HeroSlide.objects.all().delete()
@@ -48,7 +61,11 @@ class ContentPromotionTests(TransactionTestCase):
         TrainingDirection.objects.all().delete()
         self.ski = TrainingDirection.objects.create(title="Лыжи")
         TrainingDirection.objects.create(title="ОФП")
+        SessionTariff.objects.all().delete()
         SessionTariff.objects.create(title="Old tariff")
+        for slug in TARIFFS["skiinginsummer"]:
+            existing = SessionTariff.objects.create(title=slug, description="live")
+            SessionTariffPrice.objects.create(tariff=existing, label="One", price=3800)
         Product.objects.all().delete()
         Camp.objects.all().delete()
 
@@ -68,7 +85,19 @@ class ContentPromotionTests(TransactionTestCase):
         self.assertEqual(ClubProfile.objects.get().hero_description, "intro")
         self.assertEqual(ClubProfile.objects.get().mission, "live")
         self.assertFalse(SiteText.objects.filter(key="about.title").exists())
-        self.assertEqual(SessionTariff.objects.get().title, "Old tariff")
+        self.assertEqual(SessionTariff.objects.filter(direction_slug__isnull=True).count(), 3)
+        self.assertEqual(SessionTariff.objects.filter(description="live").count(), 2)
+        self.assertEqual(SessionTariff.objects.filter(direction_slug__isnull=False).count(), 2)
+        self.assertEqual(TrainingDirectionTariff.objects.count(), 5)
+        self.assertEqual(self.client.get("/api/trainings/session-tariffs/").json()["count"], 3)
+        prefix = "/api/trainings/directions/"
+        ski = self.client.get(prefix + "ski/").json()["session_tariffs"]
+        tunnel = self.client.get(prefix + "skiinginsummer/").json()["session_tariffs"]
+        self.assertEqual(len(ski), 3)
+        self.assertEqual(len(tunnel), 2)
+        self.assertFalse(any(t["direction_slug"] for t in tunnel))
+        detail = self.client.get("/api/trainings/direction-tariffs/групповая-тренировка/").json()
+        self.assertEqual(detail["detail_items"][0]["description"], "Answer")
         self.assertEqual(TrainingDirection.objects.get(slug="ski").pk, self.ski.pk)
         self.assertEqual(TrainingDirection.objects.count(), 3)
         self.assertEqual(TrainingDirectionLocation.objects.count(), 2)
@@ -78,6 +107,26 @@ class ContentPromotionTests(TransactionTestCase):
         self.assertEqual(CampGalleryImage.objects.get().image.name, HeroSlide.objects.get().image.name)
         self.assertEqual(self.client.get("/api/trainings/directions/ski/").status_code, 200)
         self.assertEqual(len(self.client.get("/api/trainings/directions/").json()), 2)
+
+    def test_changed_price_does_not_replace_general_tariff(self):
+        slug = "парная-тренировка"
+        existing = SessionTariff.objects.get(title=slug)
+        existing.prices.update(price=3000)
+        self.promote("--apply")
+        self.assertEqual(existing.prices.get().price, 3000)
+        scoped = SessionTariff.objects.get(direction_slug=slug)
+        self.assertEqual(scoped.prices.get().price, 3800)
+        self.assertEqual(scoped.direction_links.get().direction.slug, "skiinginsummer")
+        self.assertEqual(self.client.get("/api/trainings/session-tariffs/").json()["count"], 3)
+
+    def test_unexpected_direction_tariff_stops_import(self):
+        with sqlite3.connect(self.source) as db:
+            db.execute("UPDATE trainings_sessiontariff SET slug='unexpected' WHERE slug='парная-тренировка'")
+        with self.assertRaises(CommandError):
+            self.promote("--apply")
+        self.assertEqual(ClubProfile.objects.get().hero_description, "old")
+        self.assertFalse(TrainingDirectionTariff.objects.exists())
+        self.assertFalse(self.out.exists())
 
     def test_unknown_camp_rolls_back(self):
         with self.assertRaises(CommandError):

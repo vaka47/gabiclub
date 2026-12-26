@@ -235,7 +235,7 @@ export default function Header({
   );
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 flex max-h-dvh flex-col border-b border-slate-200/70 bg-white/90 backdrop-blur-lg">
+    <header data-site-header className="fixed inset-x-0 top-0 z-50 flex max-h-dvh flex-col border-b border-slate-200/70 bg-white/90 backdrop-blur-lg">
       <div className="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between px-4 py-4 lg:grid lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-4 lg:py-5">
         <Link href="/" className="flex items-center gap-3 text-xl font-semibold text-gabi-dark">
           {resolvedLogo ? (

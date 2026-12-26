@@ -1,6 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
@@ -9,6 +10,7 @@ import { useLeadModal } from "./providers/LeadModalProvider";
 
 type SessionTariffCarouselProps = {
   tariffs: SessionTariff[];
+  compactHeading?: boolean;
 };
 
 const formatPrice = (value: number) => {
@@ -17,7 +19,7 @@ const formatPrice = (value: number) => {
   return `${value.toLocaleString("ru-RU")} ₽`;
 };
 
-export default function SessionTariffCarousel({ tariffs }: SessionTariffCarouselProps) {
+export default function SessionTariffCarousel({ tariffs, compactHeading = false }: SessionTariffCarouselProps) {
   const { openLeadModal } = useLeadModal();
 
   const items = (Array.isArray(tariffs) ? tariffs : []).filter(
@@ -96,19 +98,28 @@ export default function SessionTariffCarousel({ tariffs }: SessionTariffCarousel
             <p className="text-sm text-slate-500">Стоимость по запросу.</p>
           )}
         </div>
-        <button
-          className="btn-primary mt-6 w-full"
-          onClick={() =>
-            openLeadModal({
-              source: "session-tariff",
-              preferred_direction: tariff.title,
-              message: `Интересует тариф занятий "${tariff.title}"`,
-            })
-          }
-          type="button"
-        >
-          Записаться
-        </button>
+        {tariff.direction_slug ? (
+          <Link
+            className="btn-primary mt-6 w-full"
+            href={'/pricing/session-tariffs/' + encodeURIComponent(tariff.direction_slug)}
+          >
+            Подробнее
+          </Link>
+        ) : (
+          <button
+            className="btn-primary mt-6 w-full"
+            onClick={() =>
+              openLeadModal({
+                source: "session-tariff",
+                preferred_direction: tariff.title,
+                message: `Интересует тариф занятий "${tariff.title}"`,
+              })
+            }
+            type="button"
+          >
+            Записаться
+          </button>
+        )}
       </div>
     );
   };
@@ -123,9 +134,9 @@ export default function SessionTariffCarousel({ tariffs }: SessionTariffCarousel
     >
       <div className="flex flex-col gap-2">
         <h2 className="section-title section-accent">Тарифы занятий</h2>
-        <p className="section-subtitle">
+        {!compactHeading && <p className="section-subtitle">
           Индивидуальные, групповые форматы и абонементы в одном блоке.
-        </p>
+        </p>}
       </div>
 
       <div className="md:hidden">

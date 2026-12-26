@@ -243,13 +243,31 @@ export async function getSessionTariffs(category?: string): Promise<SessionTarif
   const data = await fetchFromApi<SessionTariff[]>(`/trainings/session-tariffs/${query}`);
   const tariffs = asArray(data);
   const source = tariffs.length > 0 ? tariffs : mockData.sessionTariffs;
-  return source.map((tariff) => ({
+  return source.map(normalizeSessionTariff);
+}
+
+function normalizeSessionTariff(tariff: SessionTariff): SessionTariff {
+  return {
     ...tariff,
     prices: (tariff.prices ?? []).map((option) => ({
       ...option,
-      price: typeof option.price === "string" ? Number(option.price) : option.price,
+      price: Number(option.price),
     })),
-  }));
+  };
+}
+
+export async function getDirectionTariff(slug: string): Promise<SessionTariff | null> {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    return null;
+  }
+  if (!/^[\p{L}\p{N}_-]+$/u.test(decoded)) return null;
+  const item = await fetchFromApi<SessionTariff>(
+    '/trainings/direction-tariffs/' + encodeURIComponent(decoded) + '/',
+  );
+  return item ? normalizeSessionTariff(item) : null;
 }
 
 export async function getTrainingMeta(): Promise<TrainingMeta> {
@@ -379,6 +397,7 @@ const normalizeProduct = (product: Product): Product => {
 const normalizeDirection = (direction: TrainingDirection): TrainingDirection => ({
   ...direction,
   slug: fallbackDirectionSlug(direction),
+  session_tariffs: ensureArray(direction.session_tariffs).map(normalizeSessionTariff),
   cover_image: resolveMediaUrl(direction.cover_image) ?? direction.cover_image,
   locations: ensureArray(direction.locations).map((location) =>
     normalizeLocation(location),

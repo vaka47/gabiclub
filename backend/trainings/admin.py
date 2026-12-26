@@ -161,13 +161,19 @@ else:
     SessionTariffPhotoInline = None
 
 
+class SessionTariffDetailInline(admin.StackedInline):
+    model = training_models.SessionTariffDetailItem
+    fields = ("order", "subtitle", "description")
+    extra = 0
+
+
 @admin.register(SessionTariff)
 class SessionTariffAdmin(admin.ModelAdmin):
     list_display = available_fields(
-        SessionTariff, "title", "category", "is_featured", "order"
+        SessionTariff, "title", "category", "is_featured", "order", "direction_slug"
     )
     list_filter = available_fields(SessionTariff, "category", "is_featured")
-    search_fields = available_fields(SessionTariff, "title", "description", "slug")
+    search_fields = available_fields(SessionTariff, "title", "description", "direction_slug")
     ordering = available_fields(SessionTariff, "category", "order", "title") or (
         "title",
     )
@@ -190,7 +196,7 @@ class SessionTariffAdmin(admin.ModelAdmin):
             (
                 "Публикация",
                 {
-                    "fields": available_fields(SessionTariff, "is_featured", "order"),
+                    "fields": available_fields(SessionTariff, "is_featured", "order", "direction_slug"),
                 },
             ),
         )
@@ -198,6 +204,7 @@ class SessionTariffAdmin(admin.ModelAdmin):
     )
     inlines = compact_inlines(
         SessionTariffPriceInline,
+        SessionTariffDetailInline,
         SessionTariffBenefitInline,
         SessionTariffPhotoInline,
     )

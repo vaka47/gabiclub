@@ -4,14 +4,15 @@ import { clsx } from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { HeroSlide, TrainingDirection } from "@/lib/types";
+import { heroCopySlides } from "@/lib/heroCopy";
 import ActivityTabs from "./ActivityTabs";
 import HeroSection from "./HeroSection";
 
-const DESKTOP_MEDIA_QUERY = "(min-width: 1024px) and (min-height: 560px)";
+const DESKTOP_MEDIA_QUERY = "(min-width: 1024px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)";
 const WHEEL_THRESHOLD = 24;
 const TOUCH_THRESHOLD = 42;
-const TRANSITION_LOCK_MS = 760;
-const EXIT_DELAY_MS = 440;
+const TRANSITION_LOCK_MS = 560;
+const EXIT_DELAY_MS = 200;
 const DIRECTIONS_HEADER_GAP = 52;
 const FALLBACK_DIRECTIONS_TOP_OFFSET = 212;
 const STANDARD_MODE_RESTORE_OFFSET = 52;
@@ -45,13 +46,7 @@ export default function TrainingsHeroFlow({
   directions,
   logoSrc,
 }: TrainingsHeroFlowProps) {
-  const introTexts = useMemo(
-    () => (description ?? "")
-      .split(/\r?\n\s*\r?\n/)
-      .map((paragraph) => paragraph.trim())
-      .filter(Boolean),
-    [description],
-  );
+  const introTexts = useMemo(() => heroCopySlides(description), [description]);
   const exitPhase = introTexts.length + 1;
   const tabsAnchorRef = useRef<HTMLDivElement | null>(null);
   const touchStartYRef = useRef<number | null>(null);
@@ -234,13 +229,15 @@ export default function TrainingsHeroFlow({
     if (!introActive || typeof window === "undefined") return;
 
     const handleWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
       if (Math.abs(event.deltaY) < WHEEL_THRESHOLD) return;
       event.preventDefault();
       moveIntro(event.deltaY > 0 ? 1 : -1);
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, button, a, [contenteditable]")) return;
       if (["ArrowDown", "PageDown", " "].includes(event.key)) {
         event.preventDefault();
         moveIntro(1);
@@ -252,6 +249,7 @@ export default function TrainingsHeroFlow({
     };
 
     const handleTouchStart = (event: TouchEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
       touchStartYRef.current = event.touches[0]?.clientY ?? null;
     };
 
@@ -296,7 +294,7 @@ export default function TrainingsHeroFlow({
             slides={slides}
             clubName={clubName}
             tagline={tagline}
-            description={description}
+            copySlides={introTexts}
             promos={promos}
             hideRotatingCopy={hideRotatingCopy}
           />
