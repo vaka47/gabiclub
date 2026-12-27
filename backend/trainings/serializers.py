@@ -78,6 +78,8 @@ class TrainingPlanBenefitSerializer(serializers.ModelSerializer):
 
 class TrainingPlanSerializer(serializers.ModelSerializer):
     benefits = TrainingPlanBenefitSerializer(many=True, read_only=True)
+    video_file = serializers.SerializerMethodField()
+    video_cover_image = serializers.SerializerMethodField()
     category_display = serializers.CharField(
         source="get_category_display", read_only=True
     )
@@ -91,6 +93,9 @@ class TrainingPlanSerializer(serializers.ModelSerializer):
             "category_display",
             "icon",
             "description",
+            "video_file",
+            "video_cover_image",
+            "video_vk_embed_url",
             "price",
             "period",
             "buy_link",
@@ -99,6 +104,24 @@ class TrainingPlanSerializer(serializers.ModelSerializer):
             "order",
             "benefits",
         )
+
+    def get_video_file(self, obj: TrainingPlan):
+        video = getattr(obj, "video_file", None)
+        if not video:
+            return None
+        try:
+            return video.url
+        except Exception:
+            return None
+
+    def get_video_cover_image(self, obj: TrainingPlan):
+        image = getattr(obj, "video_cover_image", None)
+        if not image:
+            return None
+        try:
+            return image.url
+        except Exception:
+            return None
 
 
 class SessionTariffPriceSerializer(serializers.ModelSerializer):
@@ -109,6 +132,8 @@ class SessionTariffPriceSerializer(serializers.ModelSerializer):
 
 class SessionTariffSerializer(serializers.ModelSerializer):
     prices = SessionTariffPriceSerializer(many=True, read_only=True)
+    video_file = serializers.SerializerMethodField()
+    video_cover_image = serializers.SerializerMethodField()
     category_display = serializers.CharField(
         source="get_category_display", read_only=True
     )
@@ -121,10 +146,31 @@ class SessionTariffSerializer(serializers.ModelSerializer):
             "category",
             "category_display",
             "description",
+            "video_file",
+            "video_cover_image",
+            "video_vk_embed_url",
             "is_featured",
             "order",
             "prices",
         )
+
+    def get_video_file(self, obj: SessionTariff):
+        video = getattr(obj, "video_file", None)
+        if not video:
+            return None
+        try:
+            return video.url
+        except Exception:
+            return None
+
+    def get_video_cover_image(self, obj: SessionTariff):
+        image = getattr(obj, "video_cover_image", None)
+        if not image:
+            return None
+        try:
+            return image.url
+        except Exception:
+            return None
 
 
 class SessionAttachmentSerializer(serializers.ModelSerializer):

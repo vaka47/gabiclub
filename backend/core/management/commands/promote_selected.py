@@ -132,7 +132,9 @@ class Command(BaseCommand):
         for field in model._meta.concrete_fields:
             if field.primary_key or field.is_relation or not field.editable:
                 continue
-            if model is SessionTariff and field.name == "direction_slug":
+            if model is SessionTariff and field.name in (
+                "direction_slug", "video_file", "video_cover_image", "video_vk_embed_url"
+            ):
                 continue
             value = row[field.column]
             if isinstance(field, models.DecimalField) and value is not None:

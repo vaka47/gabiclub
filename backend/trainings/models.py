@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils.text import slugify
 
@@ -160,6 +161,29 @@ class TrainingPlan(models.Model):
         "Иконка", max_length=120, blank=True, help_text="CSS-класс или emoji"
     )
     description = models.TextField("Описание", blank=True)
+    video_file = models.FileField(
+        "Видео файл",
+        upload_to="trainings/plans/videos/",
+        blank=True,
+        validators=[
+            FileExtensionValidator(allowed_extensions=["mp4", "webm", "mov", "m4v"])
+        ],
+        help_text="Необязательно. Поддерживаются MP4, WebM, MOV и M4V.",
+    )
+    video_cover_image = models.ImageField(
+        "Обложка видео",
+        upload_to="trainings/plans/video-covers/",
+        blank=True,
+        help_text="Необязательно. Показывается перед запуском видео поверх кнопки play.",
+    )
+    video_vk_embed_url = models.URLField(
+        "Ссылка на VK Видео",
+        blank=True,
+        help_text=(
+            "Необязательно. Вставьте embed-ссылку VK Видео. "
+            "Если заполнены и ссылка, и файл, на сайте будет показано VK-видео."
+        ),
+    )
     price = models.DecimalField("Стоимость", max_digits=9, decimal_places=2)
     period = models.CharField("Периодичность", max_length=80)
     buy_link = models.URLField("Ссылка на покупку", blank=True)
@@ -206,6 +230,29 @@ class SessionTariff(models.Model):
         "Тип тарифа", max_length=32, choices=SessionTariffCategory.choices, blank=True
     )
     description = models.TextField("Описание", blank=True)
+    video_file = models.FileField(
+        "Видео файл",
+        upload_to="trainings/session-tariffs/videos/",
+        blank=True,
+        validators=[
+            FileExtensionValidator(allowed_extensions=["mp4", "webm", "mov", "m4v"])
+        ],
+        help_text="Необязательно. Поддерживаются MP4, WebM, MOV и M4V.",
+    )
+    video_cover_image = models.ImageField(
+        "Обложка видео",
+        upload_to="trainings/session-tariffs/video-covers/",
+        blank=True,
+        help_text="Необязательно. Показывается перед запуском видео поверх кнопки play.",
+    )
+    video_vk_embed_url = models.URLField(
+        "Ссылка на VK Видео",
+        blank=True,
+        help_text=(
+            "Необязательно. Вставьте embed-ссылку VK Видео. "
+            "Если заполнены и ссылка, и файл, на сайте будет показано VK-видео."
+        ),
+    )
     is_featured = models.BooleanField("Выделить", default=False)
     order = models.PositiveIntegerField("Порядок", default=0)
     created_at = models.DateTimeField(auto_now_add=True)
