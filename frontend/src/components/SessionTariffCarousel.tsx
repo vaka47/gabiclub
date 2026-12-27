@@ -64,8 +64,8 @@ export default function SessionTariffCarousel({ tariffs, compactHeading = false 
       <div className={clsx("card-surface flex h-full flex-col justify-between", className)}>
         <div className="space-y-4">
           <div>
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-2xl font-semibold text-gabi-dark">{tariff.title}</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-gabi-dark sm:text-2xl">{tariff.title}</h3>
               {tariff.is_featured && (
                 <span className="badge bg-gabi-orange/15 text-gabi-orange flex-shrink-0">
                   Хит
@@ -77,7 +77,7 @@ export default function SessionTariffCarousel({ tariffs, compactHeading = false 
             )}
           </div>
           {primaryPrice && (
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-sm uppercase tracking-wide text-slate-400">от</span>
               <span className="text-3xl font-semibold text-gabi-blue">
                 {formatPrice(primaryPrice.price)}
@@ -89,7 +89,7 @@ export default function SessionTariffCarousel({ tariffs, compactHeading = false 
               {priceOptions.map((option) => (
                 <li key={option.id} className="flex items-center gap-3">
                   <span className="h-1.5 w-1.5 rounded-full bg-gabi-blue/80" aria-hidden />
-                  <span className="flex-1">{option.label}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{option.label}</span>
                   <span className="font-semibold text-gabi-blue">{formatPrice(option.price)}</span>
                 </li>
               ))}

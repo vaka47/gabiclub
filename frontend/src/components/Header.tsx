@@ -3,7 +3,7 @@
 import { clsx } from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FiChevronDown, FiMenu, FiX } from "react-icons/fi";
 import { FaInstagram, FaPhoneAlt, FaTelegramPlane, FaVk } from "react-icons/fa";
 
@@ -68,6 +68,28 @@ export default function Header({
   const resolvedLogo = logoSrc?.trim();
   const phoneNumber = contact?.phone_primary ?? contact?.phone_secondary;
   const phoneHref = toTelHref(phoneNumber);
+
+  const contactSlot = useRef<HTMLDivElement>(null);
+  const numberLabel = useRef<HTMLSpanElement>(null);
+  const desktopSocials = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const slot = contactSlot.current;
+    const label = numberLabel.current;
+    const socials = desktopSocials.current;
+    if (!slot || !label || !socials || !window.ResizeObserver) return;
+
+    // The slot width is independent of the icon/number choice. Measure even while collapsed.
+    const updatePhone = () => {
+      const needed = label.getBoundingClientRect().width + socials.getBoundingClientRect().width
+        + parseFloat(getComputedStyle(slot).columnGap) + 32;
+      slot.toggleAttribute("data-number-fits", slot.clientWidth >= Math.ceil(needed));
+    };
+    const observer = new ResizeObserver(updatePhone);
+    [slot, label, socials].forEach((el) => observer.observe(el));
+    updatePhone();
+    return () => observer.disconnect();
+  }, [phoneNumber]);
 
   const toggleMenu = () => setMenuOpen((prev) => !prev);
   const closeMenu = () => setMenuOpen(false);
@@ -236,7 +258,7 @@ export default function Header({
 
   return (
     <header data-site-header className="fixed inset-x-0 top-0 z-50 flex max-h-dvh flex-col border-b border-slate-200/70 bg-white/90 backdrop-blur-lg">
-      <div className="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between px-4 py-4 max-[319px]:px-2 lg:grid lg:grid-cols-[max-content_minmax(max-content,1fr)_max-content] lg:items-center lg:gap-4 lg:py-5">
+      <div className="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between px-4 py-4 max-[319px]:px-2 lg:grid lg:grid-cols-[max-content_minmax(0,1fr)_max-content] lg:items-center lg:gap-4 lg:py-5">
         <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xl font-semibold text-gabi-dark min-[365px]:gap-3">
           {resolvedLogo ? (
             <img src={resolvedLogo} alt="Gabi logo" className="h-10 w-auto" />
@@ -250,17 +272,18 @@ export default function Header({
         </Link>
 
         {/* Center: desktop social icons */}
-        <div className="hidden items-center justify-center lg:flex">
+        <div ref={contactSlot} className="header-contacts hidden min-w-0 items-center justify-center gap-4 lg:flex">
           {phoneHref && (
             <a
               href={phoneHref}
-              className="whitespace-nowrap text-sm font-medium text-slate-600 transition hover:text-gabi-blue"
+              className="relative flex shrink-0 items-center whitespace-nowrap text-sm font-medium text-slate-600 transition hover:text-gabi-blue"
               aria-label={`Позвонить: ${phoneNumber}`}
             >
-              {phoneNumber}
+              <FaPhoneAlt className="header-phone-icon" size={18} />
+              <span ref={numberLabel} className="header-phone-number">{phoneNumber}</span>
             </a>
           )}
-          <div className="ml-4 flex items-center gap-4 min-[1152px]:gap-7">
+          <div ref={desktopSocials} className="flex shrink-0 items-center gap-4 min-[1152px]:gap-7">
             {renderSocialLinks("desktop")}
           </div>
         </div>

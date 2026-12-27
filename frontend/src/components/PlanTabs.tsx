@@ -163,8 +163,8 @@ export default function PlanTabs({ plans }: PlanTabsProps) {
                   <div className="card-surface my-2 flex h-full flex-col justify-between">
                     <div className="space-y-4">
                       <div>
-                        <div className="flex items-center justify-between gap-3">
-                          <h3 className="text-2xl font-semibold text-gabi-dark flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <h3 className="min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-gabi-dark sm:text-2xl flex items-center gap-2">
                             {plan.icon && <span className="text-2xl" aria-hidden>{plan.icon}</span>}
                             <span>{plan.title}</span>
                           </h3>
@@ -174,7 +174,7 @@ export default function PlanTabs({ plans }: PlanTabsProps) {
                         </div>
                         <p className="mt-1 text-sm text-slate-500">{plan.description}</p>
                       </div>
-                      <div className="flex items-baseline gap-2">
+                      <div className="flex flex-wrap items-baseline gap-2">
                         <span className="text-3xl font-semibold text-gabi-blue">{plan.price.toLocaleString("ru-RU")}</span>
                         <span className="text-sm text-slate-500">{plan.period}</span>
                       </div>
@@ -182,7 +182,7 @@ export default function PlanTabs({ plans }: PlanTabsProps) {
                         {plan.benefits.map((benefit) => (
                           <li key={benefit.id} className="flex items-center gap-3">
                             <span className="h-1.5 w-1.5 rounded-full bg-gabi-blue/80" aria-hidden />
-                            <span className="flex-1">{benefit.text}</span>
+                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{benefit.text}</span>
                           </li>
                         ))}
                       </ul>
@@ -275,8 +275,8 @@ export default function PlanTabs({ plans }: PlanTabsProps) {
               >
                 <div className="space-y-4">
                   <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-2xl font-semibold text-gabi-dark flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-gabi-dark sm:text-2xl flex items-center gap-2">
                         {plan.icon && <span className="text-2xl" aria-hidden>{plan.icon}</span>}
                         <span>{plan.title}</span>
                       </h3>
@@ -286,7 +286,7 @@ export default function PlanTabs({ plans }: PlanTabsProps) {
                     </div>
                     <p className="mt-1 text-sm text-slate-500">{plan.description}</p>
                   </div>
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex flex-wrap items-baseline gap-2">
                     <span className="text-3xl font-semibold text-gabi-blue">
                       {plan.price.toLocaleString("ru-RU")}
                     </span>
@@ -296,7 +296,7 @@ export default function PlanTabs({ plans }: PlanTabsProps) {
                     {plan.benefits.map((benefit) => (
                       <li key={benefit.id} className="flex items-center gap-3">
                         <span className="h-1.5 w-1.5 rounded-full bg-gabi-blue/80" aria-hidden />
-                        <span className="flex-1">{benefit.text}</span>
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{benefit.text}</span>
                       </li>
                     ))}
                   </ul>

@@ -290,7 +290,7 @@ export default function ScheduleExplorer({ sessions, directions, coaches, locati
         </div>
       </div>
 
-        <div className="hidden grid gap-4 md:grid-cols-5 md:grid">
+        <div className="hidden gap-4 md:grid md:grid-cols-3 lg:grid-cols-5">
           <select
             value={filters.type}
             onChange={(event) => handleFilterChange("type", event.target.value)}
@@ -361,7 +361,7 @@ export default function ScheduleExplorer({ sessions, directions, coaches, locati
       </div>
 
         {/* Desktop: week grid */}
-        <div className="hidden gap-6 md:grid md:grid-cols-7">
+        <div className="hidden gap-4 [overflow-wrap:anywhere] md:grid md:grid-cols-3 lg:grid-cols-7 lg:gap-2 xl:gap-4">
         {weekDays.map((day) => {
           const dateKey = format(day, "yyyy-MM-dd");
           const daySessions = (dayMap.get(dateKey) ?? []).sort((a, b) => (a.start_time > b.start_time ? 1 : -1));
@@ -390,7 +390,7 @@ export default function ScheduleExplorer({ sessions, directions, coaches, locati
                   return (
                     <motion.div
                       key={session.id}
-                      className="group flex h-full flex-col gap-2 rounded-2xl border border-white/60 bg-white/90 p-4 shadow transition hover:-translate-y-1 hover:shadow-lg"
+                      className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-white/60 bg-white/90 p-3 lg:px-2 xl:px-3 shadow transition hover:-translate-y-1 hover:shadow-lg"
                       initial={{ opacity: 0, y: 10 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: true, amount: 0.2 }}
@@ -398,7 +398,7 @@ export default function ScheduleExplorer({ sessions, directions, coaches, locati
                     >
                       <div className="flex flex-col gap-3">
                         <div className="flex flex-col gap-1">
-                          <span className="brand-chip w-fit px-2 py-1 text-[10px]">
+                          <span className="brand-chip w-fit max-w-full px-2 py-1 text-[10px]">
                             {typeLabels[session.type] ?? session.type}
                           </span>
                           <div className="text-sm font-semibold text-gabi-blue">
@@ -432,7 +432,7 @@ export default function ScheduleExplorer({ sessions, directions, coaches, locati
                         {(session.levels?.length ?? 0) > 0 && (
                           <div className="flex flex-wrap gap-1 text-[11px]">
                             {(session.levels ?? []).map((level) => (
-                              <span key={level.id} className="brand-chip px-2 py-1 text-[10px] justify-center">
+                              <span key={level.id} className="brand-chip max-w-full px-2 py-1 text-[10px] justify-center">
                                 {shortenLevelLabel(level.name)}
                               </span>
                             ))}
@@ -510,10 +510,10 @@ export default function ScheduleExplorer({ sessions, directions, coaches, locati
                   </div>
                 )}
                 {daySessions.map((session) => (
-                  <div key={session.id} className="group flex h-full flex-col gap-2 rounded-2xl border border-white/60 bg-white/90 p-4 shadow">
+                  <div key={session.id} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-white/60 bg-white/90 p-3 lg:px-2 xl:px-3 shadow">
                     <div className="flex flex-col gap-3">
                       <div className="flex flex-col gap-1">
-                        <span className="brand-chip w-fit px-2 py-1 text-[10px]">{typeLabels[session.type] ?? session.type}</span>
+                        <span className="brand-chip w-fit max-w-full px-2 py-1 text-[10px]">{typeLabels[session.type] ?? session.type}</span>
                         <div className="text-sm font-semibold text-gabi-blue">
                           {formatSessionTime(session.start_time)}
                           {session.start_time && session.end_time && " – "}
@@ -541,7 +541,7 @@ export default function ScheduleExplorer({ sessions, directions, coaches, locati
                       {(session.levels?.length ?? 0) > 0 && (
                         <div className="flex flex-wrap gap-1 text-[11px]">
                           {(session.levels ?? []).map((level) => (
-                            <span key={level.id} className="brand-chip px-2 py-1 text-[10px] justify-center">
+                            <span key={level.id} className="brand-chip max-w-full px-2 py-1 text-[10px] justify-center">
                               {shortenLevelLabel(level.name)}
                             </span>
                           ))}

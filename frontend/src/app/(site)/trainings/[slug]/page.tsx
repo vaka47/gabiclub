@@ -48,7 +48,7 @@ export default async function TrainingDirectionPage({
               {direction.icon ? (
                 <div className="text-3xl text-gabi-blue/80">{direction.icon}</div>
               ) : null}
-              <h1 className="max-w-3xl text-4xl font-semibold text-gabi-dark sm:text-5xl">
+              <h1 className="max-w-3xl break-words text-3xl font-semibold text-gabi-dark sm:text-5xl">
                 {direction.title}
               </h1>
               {direction.description && (
@@ -143,8 +143,8 @@ export default async function TrainingDirectionPage({
 
       {locations.length > 0 && (
         <section className="space-y-8">
-          <div className="max-w-3xl space-y-3">
-            <h2 className="section-title section-accent md:whitespace-nowrap">
+          <div className="space-y-3">
+            <h2 className="section-title section-accent">
               Места проведения тренировок
             </h2>
           </div>
@@ -160,7 +160,7 @@ export default async function TrainingDirectionPage({
 
       {photos.length > 0 && (
         <section className="space-y-8">
-          <div className="max-w-3xl space-y-3">
+          <div className="space-y-3">
             <h2 className="section-title section-accent">Галерея</h2>
           </div>
           <CampGallery slug={direction.slug ?? String(direction.id)} title={direction.title} photos={photos} />

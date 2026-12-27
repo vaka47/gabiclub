@@ -755,3 +755,23 @@ a:hover {
   }
   @keyframes mobile-intro-progress { to { transform: scaleX(1); } }
 }
+
+/* Only expand the call link when its measured content fits between brand and menu. */
+.header-phone-number {
+  position: absolute;
+  visibility: hidden;
+  width: max-content;
+}
+.header-contacts[data-number-fits] .header-phone-number {
+  position: static;
+  visibility: visible;
+}
+.header-contacts[data-number-fits] .header-phone-icon { display: none; }
+
+@media (max-width: 479px) {
+  .section-title {
+    font-size: clamp(1.25rem, 6.4vw, 1.75rem);
+    letter-spacing: .08em;
+    overflow-wrap: anywhere;
+  }
+}
