@@ -665,3 +665,93 @@ a:hover {
     --tab-px: 24px;
   }
 }
+
+/* The header and navigation remain above this layer. Nothing locks page scrolling. */
+.mobile-training-intro { display: none; }
+@media (max-width: 1023px) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
+  .mobile-training-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: center;
+    align-items: center;
+    padding: 7rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+    background: linear-gradient(168deg, #f8e5de 0%, #fffafa 38%, #fff 72%, #edf5ff 100%);
+    color: #25324a;
+    font-family: var(--font-inter), sans-serif;
+    animation: mobile-intro-in 260ms cubic-bezier(.2,0,0,1) both;
+  }
+  .mobile-training-intro-body {
+    display: grid;
+    justify-items: center;
+    gap: clamp(1rem, 3.5svh, 2rem);
+    width: min(100%, 38rem);
+  }
+  .mobile-training-intro-logo {
+    height: clamp(4rem, 13svh, 7.5rem);
+    width: auto;
+    object-fit: contain;
+  }
+  .mobile-training-intro-text {
+    display: grid;
+    width: 100%;
+    font-size: clamp(1rem, 4.5vw, 1.25rem);
+    line-height: 1.46;
+    font-weight: 600;
+    letter-spacing: -.012em;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .mobile-training-intro-text p {
+    grid-area: 1 / 1;
+    margin: 0;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 140ms ease-in, transform 140ms ease-in;
+  }
+  .mobile-training-intro-text p[data-visible="true"] {
+    animation: mobile-intro-in 320ms cubic-bezier(.2,0,0,1) 140ms both;
+    opacity: 1;
+    transform: none;
+  }
+  .mobile-training-intro-steps {
+    display: flex;
+    gap: .375rem;
+  }
+  .mobile-training-intro-steps > span {
+    overflow: hidden;
+    width: 2rem;
+    height: 3px;
+    background: #d7e2f5;
+    border-radius: 2px;
+  }
+  .mobile-training-intro-steps span span {
+    display: block;
+    height: 100%;
+    background: var(--brand-primary);
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+  .mobile-training-intro-steps [data-current="true"] span {
+    animation: mobile-intro-progress linear forwards;
+  }
+  .mobile-training-intro-steps [data-done="true"] span { transform: none; }
+  .mobile-training-intro-skip {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 48px;
+    padding-inline: 1rem;
+    color: #164da0;
+    font-size: .9375rem;
+    font-weight: 600;
+  }
+  @keyframes mobile-intro-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes mobile-intro-progress { to { transform: scaleX(1); } }
+}

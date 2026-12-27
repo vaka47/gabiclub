@@ -7,6 +7,7 @@ import type { HeroSlide, TrainingDirection } from "@/lib/types";
 import { heroCopySlides } from "@/lib/heroCopy";
 import ActivityTabs from "./ActivityTabs";
 import HeroSection from "./HeroSection";
+import MobileTrainingIntro from "./MobileTrainingIntro";
 
 const DESKTOP_MEDIA_QUERY = "(min-width: 1024px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)";
 const WHEEL_THRESHOLD = 24;
@@ -299,6 +300,8 @@ export default function TrainingsHeroFlow({
             hideRotatingCopy={hideRotatingCopy}
           />
         </div>
+
+        <MobileTrainingIntro texts={introTexts} logoSrc={logoSrc} />
 
         {introActive && (
           <div className="trainings-scroll-intro-copy-layer" aria-live="polite">
