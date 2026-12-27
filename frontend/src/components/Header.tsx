@@ -237,7 +237,7 @@ export default function Header({
   return (
     <header data-site-header className="fixed inset-x-0 top-0 z-50 flex max-h-dvh flex-col border-b border-slate-200/70 bg-white/90 backdrop-blur-lg">
       <div className="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between px-4 py-4 lg:grid lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-4 lg:py-5">
-        <Link href="/" className="flex items-center gap-3 text-xl font-semibold text-gabi-dark">
+        <Link href="/" className="flex items-center gap-2 whitespace-nowrap text-xl font-semibold text-gabi-dark min-[365px]:gap-3">
           {resolvedLogo ? (
             <img src={resolvedLogo} alt="Gabi logo" className="h-10 w-auto" />
           ) : (
@@ -277,7 +277,7 @@ export default function Header({
         </div>
 
         {/* Mobile social icons to the left of burger */}
-        <div className="mr-2 flex shrink-0 items-center gap-6 lg:hidden">
+        <div className="mr-2 flex shrink-0 items-center gap-3 min-[365px]:gap-6 lg:hidden">
           {renderSocialLinks("mobile")}
         </div>
 

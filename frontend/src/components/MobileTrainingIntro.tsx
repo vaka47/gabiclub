@@ -47,6 +47,16 @@ export default function MobileTrainingIntro({ texts, logoSrc }: Props) {
     const onOutside = (event: Event) => {
       if (!panel.current?.contains(event.target as Node)) close();
     };
+    // With large system text, fall back to the full inline version if the panel would clip.
+    const element = panel.current;
+    const body = element?.querySelector(".mobile-training-intro-body");
+    const skip = element?.querySelector("button");
+    const observer = new ResizeObserver(() => {
+      if (!body || !skip) return;
+      const area = body.getBoundingClientRect();
+      if (area.top < 106 || area.bottom > skip.getBoundingClientRect().top) close();
+    });
+    if (body) observer.observe(body);
     // Never capture the gesture. The same swipe continues through the page.
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("touchmove", close, { passive: true });
@@ -57,6 +67,7 @@ export default function MobileTrainingIntro({ texts, logoSrc }: Props) {
     window.addEventListener("pagehide", close);
     media.addEventListener("change", close);
     return () => {
+      observer.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("touchmove", close);
       window.removeEventListener("wheel", close);

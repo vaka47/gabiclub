@@ -143,8 +143,8 @@ export default function CoachShowcase({
         <motion.div
           ref={gridRef}
           className={clsx(
-            "grid w-full gap-6 md:grid-cols-[repeat(2,360px)] md:gap-x-10 md:gap-y-8",
-            hasThreeColumnLayout && "xl:grid-cols-[repeat(3,360px)] xl:gap-x-12",
+            "grid w-full gap-6 md:grid-cols-2 md:gap-x-10 md:gap-y-8",
+            hasThreeColumnLayout && "xl:grid-cols-3 xl:gap-x-12",
           )}
           initial="hidden"
           whileInView="show"
@@ -157,7 +157,7 @@ export default function CoachShowcase({
             return (
               <motion.article
                 key={coach.id}
-                className="card-surface flex h-full w-full max-w-[420px] flex-col gap-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_-30px_rgba(15,23,42,0.42)] focus-within:ring-2 focus-within:ring-gabi-blue/45 focus-within:ring-offset-2 md:min-h-[420px] md:w-[360px]"
+                className="card-surface flex h-full w-full max-w-[420px] flex-col gap-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_-30px_rgba(15,23,42,0.42)] focus-within:ring-2 focus-within:ring-gabi-blue/45 focus-within:ring-offset-2 md:min-h-[420px] md:min-w-0"
                 variants={{ hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 } }}
                 transition={{ duration: 0.55, ease: "easeOut" }}
               >
