@@ -1,6 +1,4 @@
-from datetime import date
-
-from django.db.models import Q
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -24,20 +22,11 @@ class CampViewSet(viewsets.ReadOnlyModelViewSet):
         return super().get_serializer_class()
 
     def get_queryset(self):
+        # Restrict only the public API. The admin retains full historical access.
         queryset = super().get_queryset()
-        upcoming = self.request.query_params.get("upcoming")
-        past = self.request.query_params.get("past")
-
-        if upcoming and upcoming.lower() == "true":
-            queryset = queryset.filter(
-                Q(status=CampStatus.UPCOMING)
-                | Q(start_date__gte=date.today())
-            )
-        if past and past.lower() == "true":
-            queryset = queryset.filter(
-                Q(status=CampStatus.COMPLETED) | Q(end_date__lt=date.today())
-            )
-        return queryset
+        if self.request.query_params.get("past", "").lower() == "true":
+            return queryset.none()
+        return queryset.filter(status=CampStatus.UPCOMING, end_date__gte=timezone.localdate())
 
     @action(detail=False, methods=["get"], url_path="featured")
     def featured(self, request, *args, **kwargs):

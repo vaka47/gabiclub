@@ -1,4 +1,3 @@
-import { getSiteTexts } from "@/lib/api";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
@@ -8,8 +7,7 @@ import { format } from "date-fns";
 import { ru } from "date-fns/locale";
 
 import LeadCtaButton from "@/components/LeadCtaButton";
-import { resolveMediaUrl } from "@/lib/api";
-import { getCamps } from "@/lib/api";
+import { getCamps, getSiteTexts, resolveMediaUrl } from "@/lib/api";
 import type { Camp } from "@/lib/types";
 
 function formatCampDates(camp: Camp) {
@@ -18,7 +16,7 @@ function formatCampDates(camp: Camp) {
   return `${start} — ${end}`;
 }
 
-function CampCard({ camp, archived = false }: { camp: Camp; archived?: boolean }) {
+function CampCard({ camp }: { camp: Camp }) {
   const price = Number(camp.price_from);
   const preferred = camp.header_image || camp.hero_image;
   const img = preferred ? (resolveMediaUrl(preferred) ?? preferred) : null;
@@ -36,7 +34,7 @@ function CampCard({ camp, archived = false }: { camp: Camp; archived?: boolean }
           </div>
         )}
         <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-gabi-blue">
-          {archived && camp.status !== "completed" ? "Архив" : camp.status_display ?? camp.status}
+          {camp.status_display ?? camp.status}
         </span>
       </Link>
       <div className="mt-6 flex flex-col gap-4">
@@ -69,31 +67,7 @@ function CampCard({ camp, archived = false }: { camp: Camp; archived?: boolean }
 
 export default async function CampsPage() {
   const [camps, siteTexts] = await Promise.all([getCamps(), getSiteTexts()]);
-  const today = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Moscow",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  const isArchived = (camp: Camp) =>
-    camp.status === "completed" || (camp.end_date || camp.start_date) < today;
-  const visibleCamps = camps.filter((camp) => camp.status !== "draft");
-  const upcoming = visibleCamps
-    .filter((camp) => !isArchived(camp))
-    .slice()
-    .sort(
-      (a, b) =>
-        new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
-    );
-  const past = visibleCamps
-    .filter(isArchived)
-    .slice()
-    .sort((a, b) => {
-      const aEnd = new Date(a.end_date || a.start_date).getTime();
-      const bEnd = new Date(b.end_date || b.start_date).getTime();
-      // Для прошедших: сверху самые недавно завершившиеся
-      return bEnd - aEnd;
-    });
+  const upcoming = [...camps].sort((a, b) => a.start_date.localeCompare(b.start_date));
 
   return (
     <div className="space-y-8 md:space-y-16 pb-12">
@@ -130,16 +104,6 @@ export default async function CampsPage() {
           {upcoming.length === 0 && (
             <p className="text-sm text-slate-500">Скоро добавим новые поездки.</p>
           )}
-        </div>
-      </section>
-
-      <section className="space-y-6">
-        <h2 className="text-2xl font-semibold text-gabi-dark">Прошедшие кэмпы</h2>
-        <div className="grid gap-6 md:grid-cols-2">
-          {past.map((camp) => (
-            <CampCard key={camp.id} camp={camp} archived />
-          ))}
-          {past.length === 0 && <p className="text-sm text-slate-500">Пока нет завершённых кэмпов.</p>}
         </div>
       </section>
     </div>

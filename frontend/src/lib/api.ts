@@ -173,7 +173,7 @@ async function fetchFromApi<T>(endpoint: string, init?: RequestInit): Promise<T 
           "Content-Type": "application/json",
           ...(init?.headers ?? {}),
         },
-        next: { revalidate: 60 },
+        next: init?.cache === "no-store" ? undefined : { revalidate: 60 },
         signal: controller.signal,
       });
     } finally {
@@ -290,12 +290,12 @@ export async function getCoaches(): Promise<Coach[]> {
 
 export async function getCamps(params?: URLSearchParams): Promise<Camp[]> {
   const query = params ? `?${params.toString()}` : "";
-  const data = await fetchFromApi<Camp[]>(`/camps/${query}`);
+  const data = await fetchFromApi<Camp[]>(`/camps/${query}`, { cache: "no-store" });
   return asArray(data).map((camp) => normalizeCamp(camp));
 }
 
 export async function getCampBySlug(slug: string): Promise<CampDetail | null> {
-  const data = await fetchFromApi<CampDetail>(`/camps/${slug}/`);
+  const data = await fetchFromApi<CampDetail>(`/camps/${encodeURIComponent(slug)}/`, { cache: "no-store" });
   return data ? normalizeCampDetail(data) : null;
 }
 

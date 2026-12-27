@@ -1,4 +1,3 @@
-import { getSiteTexts } from "@/lib/api";
 import Image from "next/image";
 import DebugImage from "@/components/DebugImage";
 import CampGallery from "@/components/CampGallery";
@@ -8,17 +7,13 @@ import { format } from "date-fns";
 import { ru } from "date-fns/locale";
 
 import LeadCtaButton from "@/components/LeadCtaButton";
-import { getCampBySlug, getCamps, resolveMediaUrl } from "@/lib/api";
+import { getCampBySlug, getSiteTexts, resolveMediaUrl } from "@/lib/api";
 
 function formatDate(date: string) {
   return format(new Date(date), "d MMMM yyyy", { locale: ru });
 }
 
-export async function generateStaticParams() {
-  if (process.env.SKIP_API_AT_BUILD === '1') return [];
-  const camps = await getCamps();
-  return camps.map((camp) => ({ slug: camp.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export default async function CampDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
